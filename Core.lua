@@ -220,6 +220,7 @@ function ns:PLAYER_LOGIN()
     else
         Print(("v%s loaded. The bar is unlocked; lock it when it's set up (minimap button or /abb lock)."):format(self.version))
     end
+    self:PlateButtonsHint()
 end
 
 -- Macro icons and spell lists can change; the button ticker picks up icons, this

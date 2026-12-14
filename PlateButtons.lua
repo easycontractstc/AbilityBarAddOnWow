@@ -225,13 +225,53 @@ local function OnPlateAdded(token)
     UpdateGroupCooldowns(groups[plate])
 end
 
--- Called when the setting is switched on, to explain how to choose the abilities.
+local function ChosenCount()
+    local n = 0
+    for i = 1, ns.db.layout.plateCount do
+        if ns.plateSlots and ns.plateSlots[i] then n = n + 1 end
+    end
+    return n
+end
+
+-- Called when the setting is switched on (and at login), to explain how to choose them.
 function ns:PlateButtonsHint()
-    if not ns.db.layout.plateButtons then return end
+    if not ns.db.layout.plateButtons or ChosenCount() > 0 then return end
     if ns.db.layout.locked then
-        ns.Print("Nameplate abilities on. To choose them, unlock the bar: a row of + slots appears under the enemy bar.")
+        ns.Print("Nameplate abilities are on, but none are chosen yet. Unlock the bar (right-click the minimap button): a second row of + slots labeled \"Nameplate abilities\" appears under the enemy bar. Drag abilities onto it, then lock.")
     else
-        ns.Print("Nameplate abilities on. Drag abilities onto the new row of + slots under the enemy bar.")
+        ns.Print("Nameplate abilities are on, but none are chosen yet. Drag abilities onto the second row of + slots labeled \"Nameplate abilities\" under the enemy bar, then lock.")
+    end
+end
+
+-- /abb platestatus: what the add-on sees, to track down problems.
+function ns:PlateStatus()
+    local layout = ns.db.layout
+    ns.Print(("Nameplate abilities: %s, %d of %d chosen."):format(layout.plateButtons and "on" or "off", ChosenCount(), layout.plateCount))
+    for i = 1, layout.plateCount do
+        local slot = ns.plateSlots and ns.plateSlots[i]
+        if slot then
+            ns.Print(("  %d: %s %s"):format(i, slot.kind, slot.name or tostring(slot.id)))
+        end
+    end
+    local plates, forbidden = 0, 0
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        plates = #C_NamePlate.GetNamePlates()
+        local withForbidden = C_NamePlate.GetNamePlates(true)
+        forbidden = withForbidden and (#withForbidden - plates) or 0
+    end
+    local made, shown = 0, 0
+    for _, group in pairs(groups) do
+        made = made + 1
+        if group:IsVisible() then shown = shown + 1 end
+    end
+    ns.Print(("Nameplates on screen: %d (hidden from add-ons: %d). Button groups: %d made, %d showing."):format(plates, forbidden, made, shown))
+    local target = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+    if target then
+        local group = groups[target]
+        ns.Print(("Target's nameplate: %s, unit %s, buttons %s."):format(target:GetName() or "?", tostring(target.unitToken),
+            group and (group:IsVisible() and "showing" or "made but hidden") or "not made"))
+    else
+        ns.Print("Target's nameplate: none found (no target, nameplates off, or hidden from add-ons).")
     end
 end
 

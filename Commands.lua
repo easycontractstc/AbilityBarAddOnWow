@@ -98,6 +98,7 @@ local function Help()
     Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))
     Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
         ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
+    Print("  /abb platestatus  - what the nameplate abilities see (for troubleshooting)")
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
     Print("  /abb clear  - remove all abilities for this spec")
@@ -158,6 +159,8 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         layout.showOn = arg
         ns:ApplyLayout()
         Print(arg == "any" and "The bar shows for any target." or "The bar shows for enemies you can attack.")
+    elseif cmd == "platestatus" then
+        ns:PlateStatus()
     elseif cmd == "minimap" then
         ns:SetMinimapButtonShown(ns.db.minimap.hide)
     elseif cmd == "reset" then
