@@ -28,6 +28,7 @@ local allButtons = {} -- every nameplate button (for clicks and display updates)
 local setupRow -- + slots under the enemy bar while unlocked, to choose the abilities
 
 -- Runs (securely) right before each click: aim the macro at the unit this nameplate shows.
+-- The stored action text has "<U>" wherever the unit goes; it's filled in here.
 local PRE_CLICK = [=[
     local group = self:GetParent()
     local unitFrame = group and group:GetParent()
@@ -35,22 +36,56 @@ local PRE_CLICK = [=[
     if not unit or not PlayerCanAttack(unit) or UnitIsDead(unit) then
         return false
     end
-    self:SetAttribute("macrotext", "/target " .. unit .. "\n" .. (self:GetAttribute("ab-action") or ""))
+    local action = (gsub(self:GetAttribute("ab-action") or "", "<U>", unit))
+    self:SetAttribute("macrotext", "/target [@" .. unit .. "]\n" .. action)
 ]=]
 
--- What the ability part of the macro says (the "/target ..." line is added at click time).
+-- Aims one macro line at the clicked enemy: every /cast or /use option gets "@<U>"
+-- added, unless it already names a unit ("@..." or "target=..."). Other lines are kept.
+--   /cast Charge                     -> /cast [@<U>] Charge
+--   /cast [stance:1] Charge          -> /cast [@<U>,stance:1] Charge
+--   /cast [stance:3] Pummel; Shield Bash -> /cast [@<U>,stance:3] Pummel; [@<U>] Shield Bash
+local function AimLine(line)
+    local command, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
+    if not command or rest == "" then return line end
+    local lower = command:lower()
+    if lower ~= "/cast" and lower ~= "/use" then return line end
+
+    local clauses = {}
+    for clause in (rest .. ";"):gmatch("([^;]*);") do
+        clause = clause:match("^%s*(.-)%s*$")
+        if clause:sub(1, 1) == "[" then
+            clause = clause:gsub("%[([^%]]*)%]", function(options)
+                local lowerOptions = options:lower()
+                if lowerOptions:find("@", 1, true) or lowerOptions:find("target%s*=") then
+                    return "[" .. options .. "]"
+                elseif options:match("^%s*$") then
+                    return "[@<U>]"
+                end
+                return "[@<U>," .. options .. "]"
+            end)
+        elseif clause ~= "" then
+            clause = "[@<U>] " .. clause
+        end
+        clauses[#clauses + 1] = clause
+    end
+    return command .. " " .. table.concat(clauses, "; ")
+end
+
+-- What the ability part of the macro says, with "<U>" where the enemy goes. The
+-- "/target ..." line and the actual unit are added at click time.
 local function ActionText(slot)
     if slot.kind == "spell" then
-        return "/cast " .. slot.name
+        return "/cast [@<U>] " .. slot.name
     elseif slot.kind == "item" then
-        return "/use item:" .. slot.id
+        return "/use [@<U>] item:" .. slot.id
     elseif slot.kind == "macro" then
         local _, _, body = GetMacroInfo(slot.name)
         local lines = {}
         if body then
             for line in body:gmatch("[^\r\n]+") do
                 if not line:match("^%s*#") then -- skip #showtooltip and similar
-                    lines[#lines + 1] = line
+                    lines[#lines + 1] = AimLine(line)
                 end
             end
         end
@@ -288,7 +323,8 @@ function ns:PlateStatus()
     for i = 1, layout.plateCount do
         local slot = ns.plateSlots and ns.plateSlots[i]
         if slot then
-            ns.Print(("  %d: %s %s"):format(i, slot.kind, slot.name or tostring(slot.id)))
+            ns.Print(("  %d: %s %s -> %s"):format(i, slot.kind, slot.name or tostring(slot.id),
+                ("/target [@<enemy>] | " .. ActionText(slot)):gsub("<U>", "<enemy>"):gsub("\n", " | ")))
         end
     end
     local plates = (C_NamePlate and C_NamePlate.GetNamePlates) and #C_NamePlate.GetNamePlates() or 0
