@@ -51,6 +51,7 @@ ns.defaults = {
         hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
         rotation = true, -- Rotation button: casts the first castable ability in priority order
         rotationSize = 48,
+        rotationNextSwing = false, -- include Heroic Strike/Cleave (last) in the Rotation button
     },
     minimap = {
         hide = false,

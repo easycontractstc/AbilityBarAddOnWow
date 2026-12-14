@@ -271,6 +271,7 @@ local function BuildPriority(page)
     left.y = left.y - 4
     Header(left, "Rotation button")
     Toggle(left, "Rotation button at the left of the bar", "rotation")
+    Toggle(left, "Include Heroic Strike / Cleave (last)", "rotationNextSwing")
     Slider(left, "Rotation button size", "rotationSize", 24, 96)
 
     local right = Column(page, PADDING + COLUMN + GAP)

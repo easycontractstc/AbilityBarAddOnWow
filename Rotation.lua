@@ -16,8 +16,9 @@
 --     shows. Here "castable" follows the game's rules: being short on rage skips an
 --     ability (the game won't wait), unlike the glow's "Wait for rage".
 --   * "On next swing" abilities (Heroic Strike, Cleave...) always count as a success when
---     affordable, so they'd block everything below them; they go last, as "/cast !Name"
---     ("!" = queue it, never cancel it on a second click).
+--     affordable and don't use the global cooldown, so clicks during the global cooldown
+--     would cast them every time. They're left out by default; with the setting on they go
+--     last, as "/cast !Name" ("!" = queue it, never cancel it on a second click).
 --   * Included: spells and items from your priority list. Left out: your own macros
 --     (their lines would mix into the rotation) and abilities set to "Only if missing"
 --     (a macro can't check whether your debuff is on the target).
@@ -66,8 +67,12 @@ local function BuildOrder()
         local slot = ns.slots and ns.slots[i]
         if Eligible(slot) then
             if IsNextSwing(slot) then
-                nextSwing[i] = true
-                later[#later + 1] = i
+                -- Left out unless the setting is on: they don't use the global cooldown,
+                -- so clicks during it would cast them every time.
+                if ns.db.layout.rotationNextSwing then
+                    nextSwing[i] = true
+                    later[#later + 1] = i
+                end
             else
                 order[#order + 1] = i
             end
@@ -242,6 +247,25 @@ function ns:LayoutRotationButton(layout)
     button:SetPoint("RIGHT", ns.holder, "LEFT", -6, 0)
     button:Show()
     ns:UpdateRotationFace()
+end
+
+-- /abb rotstatus: the exact macro the Rotation button runs.
+function ns:RotationStatus()
+    BuildOrder()
+    local text = MacroText()
+    if not text then
+        ns.Print("Rotation button: no abilities to use (spells/items in the Priority list, not \"Only if missing\").")
+        return
+    end
+    ns.Print(("Rotation button is %s. It runs, top to bottom:"):format(
+        (button and button:IsShown()) and "shown" or "hidden (turn it on in the Priority tab, and lock the bar)"))
+    for line in text:gmatch("[^\n]+") do
+        ns.Print("  " .. line)
+    end
+    local live = button and button:GetAttribute("macrotext")
+    if live ~= text then
+        ns.Print("|cffff6060The button still has an older macro; it updates out of combat (/reload to be sure).|r")
+    end
 end
 
 -- Where the stance icon should sit: left of the Rotation button when it shows.

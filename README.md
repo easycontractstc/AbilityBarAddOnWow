@@ -48,8 +48,9 @@ ability in your priority list that the game can cast right now, and its face sho
 one. The game makes that choice at click time (its macro lists your abilities in order;
 lines that can't be cast are skipped), so it rotates even in combat. It can't wait for
 rage, and leaves out your own macros and "Only if missing" abilities. "On next swing"
-abilities (Heroic Strike, Cleave) go last in the rotation, since the game always accepts
-them when you have the rage. The glow works even though the
+abilities (Heroic Strike, Cleave) are left out by default: they don't use the global
+cooldown, so clicks during it would cast them every time (`/abb rotswing on` adds them last).
+`/abb rotstatus` shows the exact macro. The glow works even though the
 game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
 opacity the game sets from the hidden cooldown state.
 
