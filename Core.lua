@@ -35,6 +35,9 @@ ns.defaults = {
         fadeAlpha = 0.35, -- opacity of buttons on cooldown or unusable
         showOn = "hostile", -- "hostile" or "any" target
         locked = false,
+        attachToPlate = false, -- experimental: buttons under the target's nameplate
+        plateOffset = 0, -- distance below the nameplate (negative = higher)
+        tooltips = false, -- ability tooltips while locked (always shown while unlocked)
     },
     minimap = {
         hide = false,
@@ -162,6 +165,7 @@ function ns:ADDON_LOADED(loadedName)
     -- Secure frames are created here, during the loading screen, where it is always allowed.
     self:CreateEnemyBar()
     self:CreateButtons()
+    self:CreateNameplateTracker()
 
     self:RegisterEvent("PLAYER_LOGIN")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")

@@ -1,14 +1,17 @@
 -- AbilityBarAddOnWow: Options
 -- The settings window (minimap button, /abb, or Settings > AddOns > AbilityBar).
+-- Two columns: setup and behavior on the left, sizes on the right.
 -- Changes made during combat are saved right away and applied when combat ends.
 
 local _, ns = ...
 
-local WIDTH = 360
+local COLUMN = 300 -- column width
+local GAP = 24 -- space between columns
 local PADDING = 20
+local WIDTH = PADDING * 2 + COLUMN * 2 + GAP
 
 local window
-local controls = {}
+local controls = { sliders = {}, toggles = {}, choices = {} }
 
 local function Layout()
     return ns.db.layout
@@ -22,17 +25,31 @@ local function Apply()
     end
 end
 
--- Widgets ------------------------------------------------------------------
-
-local function Header(parent, text, y)
-    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("TOPLEFT", PADDING, y)
-    label:SetText(text)
-    return label
+-- A column places widgets top to bottom.
+local function Column(x)
+    return { x = x, y = -44 }
 end
 
-local function Button(parent, text, width, onClick)
-    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+-- Widgets ------------------------------------------------------------------
+
+local function Header(col, text)
+    local label = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", col.x, col.y)
+    label:SetText(text)
+    col.y = col.y - 18
+end
+
+local function Hint(col, text, height)
+    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", col.x, col.y)
+    hint:SetWidth(COLUMN)
+    hint:SetJustifyH("LEFT")
+    hint:SetText(text)
+    col.y = col.y - height
+end
+
+local function Button(text, width, onClick)
+    local btn = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
     btn:SetSize(width, 22)
     btn:SetText(text)
     btn:SetScript("OnClick", onClick)
@@ -40,16 +57,16 @@ local function Button(parent, text, width, onClick)
 end
 
 -- A row of buttons where one is selected (side of the bar, which targets...).
-local function Choice(parent, y, key, options)
+local function Choice(col, key, options)
     local row = { buttons = {} }
-    local width = math.floor((WIDTH - 2 * PADDING - (#options - 1) * 4) / #options)
+    local width = math.floor((COLUMN - (#options - 1) * 4) / #options)
     for i, option in ipairs(options) do
-        local btn = Button(parent, option.text, width, function()
+        local btn = Button(option.text, width, function()
             Layout()[key] = option.value
             Apply()
             row:Refresh()
         end)
-        btn:SetPoint("TOPLEFT", PADDING + (i - 1) * (width + 4), y)
+        btn:SetPoint("TOPLEFT", col.x + (i - 1) * (width + 4), col.y)
         btn.value = option.value
         row.buttons[i] = btn
     end
@@ -62,21 +79,37 @@ local function Choice(parent, y, key, options)
             end
         end
     end
-    return row
+    table.insert(controls.choices, row)
+    col.y = col.y - 30
+end
+
+-- On/off button for a true/false layout setting.
+local function Toggle(col, label, key)
+    local btn = Button("", COLUMN, function(self)
+        Layout()[key] = not Layout()[key]
+        Apply()
+        self:Refresh()
+    end)
+    btn:SetPoint("TOPLEFT", col.x, col.y)
+    function btn:Refresh()
+        self:SetText(label .. ": " .. (Layout()[key] and "|cff00ff00On|r" or "|cffff6060Off|r"))
+    end
+    table.insert(controls.toggles, btn)
+    col.y = col.y - 26
 end
 
 -- Slider with a label and value. `percent` sliders store 0-1 but show 0-100.
-local function Slider(parent, y, label, key, min, max, percent)
-    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    text:SetPoint("TOPLEFT", PADDING, y)
+local function Slider(col, label, key, min, max, percent)
+    local text = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("TOPLEFT", col.x, col.y)
     text:SetText(label)
 
-    local value = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    value:SetPoint("TOPRIGHT", -PADDING, y)
+    local value = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    value:SetPoint("TOPRIGHT", window, "TOPLEFT", col.x + COLUMN, col.y)
 
-    local slider = CreateFrame("Slider", nil, parent, "UISliderTemplate")
-    slider:SetPoint("TOPLEFT", PADDING, y - 14)
-    slider:SetPoint("TOPRIGHT", -PADDING, y - 14)
+    local slider = CreateFrame("Slider", nil, window, "UISliderTemplate")
+    slider:SetPoint("TOPLEFT", col.x, col.y - 14)
+    slider:SetWidth(COLUMN)
     slider:SetHeight(16)
     slider:SetMinMaxValues(min, max)
     slider:SetValueStep(1)
@@ -107,14 +140,15 @@ local function Slider(parent, y, label, key, min, max, percent)
         self.updating = false
         Show(v)
     end
-    return slider
+    table.insert(controls.sliders, slider)
+    col.y = col.y - 38
 end
 
 -- Window -------------------------------------------------------------------
 
 local function CreateWindow()
     window = CreateFrame("Frame", "AbilityBarOptionsFrame", UIParent, "BackdropTemplate")
-    window:SetSize(WIDTH, 560)
+    window:SetWidth(WIDTH)
     window:SetPoint("CENTER")
     window:SetFrameStrata("DIALOG")
     window:SetToplevel(true)
@@ -141,75 +175,69 @@ local function CreateWindow()
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
 
-    local y = -44
+    -- Left column: setup and behavior --------------------------------------
+    local left = Column(PADDING)
 
-    -- Lock / unlock
-    controls.lock = Button(window, "", WIDTH - 2 * PADDING, function()
+    controls.lock = Button("", COLUMN, function()
         ns:SetLocked(not Layout().locked)
     end)
-    controls.lock:SetPoint("TOPLEFT", PADDING, y)
-    y = y - 26
+    controls.lock:SetPoint("TOPLEFT", left.x, left.y)
+    left.y = left.y - 26
+    Hint(left, "While unlocked: drag spells, macros or items onto the + slots, and drag the grey bar to move it. Shift-drag removes an ability.", 40)
 
-    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", PADDING, y)
-    hint:SetPoint("TOPRIGHT", -PADDING, y)
-    hint:SetJustifyH("LEFT")
-    hint:SetText("While unlocked: drag spells, macros or items onto the + slots, and drag the grey bar to move it. Shift-drag removes an ability.")
-    y = y - 40
-
-    Header(window, "Buttons sit", y)
-    y = y - 18
-    controls.side = Choice(window, y, "side", {
+    Header(left, "Buttons sit")
+    Choice(left, "side", {
         { text = "Above", value = "TOP" },
         { text = "Below", value = "BOTTOM" },
         { text = "Left", value = "LEFT" },
         { text = "Right", value = "RIGHT" },
     })
-    y = y - 32
 
-    Header(window, "Show the bar for", y)
-    y = y - 18
-    controls.showOn = Choice(window, y, "showOn", {
+    Header(left, "Show the bar for")
+    Choice(left, "showOn", {
         { text = "Enemies", value = "hostile" },
         { text = "Any target", value = "any" },
     })
-    y = y - 36
 
-    Header(window, "Size", y)
-    y = y - 20
-    controls.sliders = {}
-    for _, s in ipairs({
-        { "Button size", "buttonSize", 16, 80 },
-        { "Space between buttons", "spacing", 0, 40 },
-        { "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS },
-        { "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true },
-        { "Enemy bar width", "barWidth", 80, 600 },
-        { "Enemy bar height", "barHeight", 8, 40 },
-        { "Overall scale", "scale", 50, 200, true },
-    }) do
-        table.insert(controls.sliders, Slider(window, y, s[1], s[2], s[3], s[4], s[5]))
-        y = y - 38
-    end
+    Header(left, "Display")
+    Toggle(left, "Ability tooltips while locked", "tooltips")
 
-    y = y - 4
-    local half = math.floor((WIDTH - 2 * PADDING - 6) / 2)
-    local reset = Button(window, "Reset size & position", half, function()
+    left.y = left.y - 6
+    Header(left, "Experimental")
+    Toggle(left, "Buttons under the target's nameplate", "attachToPlate")
+    Hint(left, "Attaches when you target something out of combat and stays with that mob during the fight. If its nameplate disappears, the buttons go back next to the enemy bar. Switching targets mid-fight can't move them.", 52)
+    Slider(left, "Distance below the nameplate", "plateOffset", -40, 60)
+
+    -- Right column: sizes ----------------------------------------------------
+    local right = Column(PADDING + COLUMN + GAP)
+
+    Header(right, "Size")
+    Slider(right, "Button size", "buttonSize", 16, 80)
+    Slider(right, "Space between buttons", "spacing", 0, 40)
+    Slider(right, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(right, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
+    Slider(right, "Enemy bar width", "barWidth", 80, 600)
+    Slider(right, "Enemy bar height", "barHeight", 8, 40)
+    Slider(right, "Overall scale", "scale", 50, 200, true)
+
+    local half = math.floor((COLUMN - 6) / 2)
+    local reset = Button("Reset size & position", half, function()
         ns:ResetLayout()
     end)
-    reset:SetPoint("TOPLEFT", PADDING, y)
-    local clear = Button(window, "Remove all abilities", half, function()
+    reset:SetPoint("TOPLEFT", right.x, right.y)
+    local clear = Button("Remove all abilities", half, function()
         StaticPopup_Show("ABILITYBAR_CLEAR")
     end)
-    clear:SetPoint("TOPRIGHT", -PADDING, y)
-    y = y - 26
+    clear:SetPoint("TOPLEFT", right.x + half + 6, right.y)
+    right.y = right.y - 26
 
-    controls.minimap = Button(window, "", WIDTH - 2 * PADDING, function()
+    controls.minimap = Button("", COLUMN, function()
         ns:SetMinimapButtonShown(ns.db.minimap.hide)
     end)
-    controls.minimap:SetPoint("TOPLEFT", PADDING, y)
-    y = y - 34
+    controls.minimap:SetPoint("TOPLEFT", right.x, right.y)
+    right.y = right.y - 26
 
-    window:SetHeight(-y)
+    window:SetHeight(-math.min(left.y, right.y) + 12)
     window:SetScript("OnShow", function()
         window.warned = false
         ns:RefreshOptions()
@@ -231,8 +259,12 @@ StaticPopupDialogs["ABILITYBAR_CLEAR"] = {
 function ns:RefreshOptions()
     if not window or not window:IsShown() then return end
     controls.lock:SetText(Layout().locked and "Unlock the bar (to set it up)" or "Lock the bar (done setting up)")
-    controls.side:Refresh()
-    controls.showOn:Refresh()
+    for _, row in ipairs(controls.choices) do
+        row:Refresh()
+    end
+    for _, toggle in ipairs(controls.toggles) do
+        toggle:Refresh()
+    end
     for _, slider in ipairs(controls.sliders) do
         slider:Refresh()
     end

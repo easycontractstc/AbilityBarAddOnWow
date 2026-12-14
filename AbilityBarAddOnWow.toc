@@ -13,6 +13,7 @@ Compat.lua
 Core.lua
 EnemyBar.lua
 Buttons.lua
+Nameplate.lua
 Layout.lua
 Options.lua
 Minimap.lua

@@ -16,6 +16,13 @@ local NUMBERS = {
     height = { key = "barHeight", min = 8, max = 40, label = "Enemy bar height" },
     fade = { key = "fadeAlpha", min = 0, max = 100, percent = true, label = "Opacity while unavailable" },
     scale = { key = "scale", min = 50, max = 200, percent = true, label = "Overall scale" },
+    plateoffset = { key = "plateOffset", min = -40, max = 60, label = "Distance below the nameplate" },
+}
+
+-- On/off settings: command -> layout key and label.
+local TOGGLES = {
+    nameplate = { key = "attachToPlate", label = "Buttons under the target's nameplate (experimental)" },
+    tooltips = { key = "tooltips", label = "Ability tooltips while locked" },
 }
 
 local function ShowValue(spec)
@@ -79,6 +86,9 @@ local function Help()
     Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
+    Print(("  /abb tooltips on|off  [%s]"):format(layout.tooltips and "on" or "off"))
+    Print(("  /abb nameplate on|off  [%s]  experimental: buttons under the target's nameplate"):format(layout.attachToPlate and "on" or "off"))
+    Print(("  /abb plateoffset <-40-60>  [%s]"):format(ShowValue(NUMBERS.plateoffset)))
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
     Print("  /abb clear  - remove all abilities for this spec")
@@ -118,6 +128,16 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         layout[spec.key] = spec.percent and (value / 100) or value
         ns:ApplyLayout()
         Print(("%s set to %s."):format(spec.label, ShowValue(spec)))
+    elseif TOGGLES[cmd] then
+        local toggle = TOGGLES[cmd]
+        if arg ~= "on" and arg ~= "off" then
+            return Print(("%s is %s. Usage: /abb %s on|off"):format(toggle.label, layout[toggle.key] and "on" or "off", cmd))
+        end
+        layout[toggle.key] = (arg == "on")
+        if not ns:ApplyLayout() then
+            Print("This will apply when combat ends.")
+        end
+        Print(("%s: %s."):format(toggle.label, arg))
     elseif cmd == "show" then
         if arg ~= "hostile" and arg ~= "any" then
             return Print("Usage: /abb show hostile|any")

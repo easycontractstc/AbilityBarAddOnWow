@@ -41,28 +41,37 @@ local function DoLayout()
     cast:SetHeight(layout.castHeight)
     cast.icon:SetWidth(layout.castHeight)
 
-    -- Buttons: one row on the chosen side, centered on the bar for TOP/BOTTOM,
-    -- starting next to the bar for LEFT/RIGHT.
+    -- Buttons: one row inside the holder. Slot 1 is nearest the enemy bar, so for LEFT
+    -- the row runs right to left.
     local size, gap, count = layout.buttonSize, layout.spacing, layout.numButtons
-    local rowWidth = count * size + (count - 1) * gap
+    local holder = ns.holder
+    holder:SetSize(count * size + (count - 1) * gap, size)
     for i, btn in ipairs(ns.buttons) do
         btn:ClearAllPoints()
         btn:SetSize(size, size)
         local offset = (i - 1) * (size + gap)
-        if layout.side == "BOTTOM" then
-            btn:SetPoint("TOPLEFT", root, "BOTTOM", -rowWidth / 2 + offset, -gap)
-        elseif layout.side == "LEFT" then
-            btn:SetPoint("RIGHT", root, "LEFT", -gap - offset, 0)
-        elseif layout.side == "RIGHT" then
-            btn:SetPoint("LEFT", root, "RIGHT", gap + offset, 0)
-        else -- TOP
-            btn:SetPoint("BOTTOMLEFT", root, "TOP", -rowWidth / 2 + offset, gap)
+        if layout.side == "LEFT" then
+            btn:SetPoint("RIGHT", holder, "RIGHT", -offset, 0)
+        else
+            btn:SetPoint("LEFT", holder, "LEFT", offset, 0)
         end
         ns:StyleCountdown(btn, size)
 
         -- Empty slots only show while unlocked, so you can drop abilities on them.
         SetShown(btn, i <= count and (btn.slot ~= nil or not layout.locked))
     end
+
+    -- The holder's home: centered on the chosen side of the enemy bar.
+    if layout.side == "BOTTOM" then
+        ns:SetHolderHome("TOP", "BOTTOM", 0, -gap)
+    elseif layout.side == "LEFT" then
+        ns:SetHolderHome("RIGHT", "LEFT", -gap, 0)
+    elseif layout.side == "RIGHT" then
+        ns:SetHolderHome("LEFT", "RIGHT", gap, 0)
+    else -- TOP
+        ns:SetHolderHome("BOTTOM", "TOP", 0, gap)
+    end
+    ns:UpdatePlateAttachment()
 
     RegisterStateDriver(root, "visibility", VisibilityCondition(layout))
 

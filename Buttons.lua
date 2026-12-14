@@ -304,6 +304,10 @@ end
 -- Creation ------------------------------------------------------------------
 
 local function OnEnter(self)
+    -- While locked, tooltips only show if turned on: they cover the fight.
+    if ns.db.layout.locked and not ns.db.layout.tooltips then
+        return
+    end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local slot = self.slot
     if not slot then
@@ -334,8 +338,10 @@ local function OnEnter(self)
     GameTooltip:Show()
 end
 
-local function OnLeave()
-    GameTooltip:Hide()
+local function OnLeave(self)
+    if GameTooltip:GetOwner() == self then
+        GameTooltip:Hide()
+    end
 end
 
 local function OnDragStart(self)
@@ -424,6 +430,11 @@ function ns:StyleCountdown(btn, size)
 end
 
 function ns:CreateButtons()
+    -- The buttons sit in a row inside this holder. Moving the holder moves them all; it is
+    -- secure so a secure script may move it during combat (see Nameplate.lua).
+    ns.holder = CreateFrame("Frame", "AbilityBarButtonHolder", ns.root, "SecureHandlerStateTemplate")
+    ns.holder:SetSize(1, 1)
+
     for i = 1, ns.MAX_BUTTONS do
         ns.buttons[i] = CreateButton(i)
     end

@@ -37,6 +37,13 @@ Buttons show a cooldown sweep with time remaining and turn see-through while on 
 or unusable. They turn red when the target is out of range and blue when you lack
 mana, rage or energy. The enemy cast bar is orange when the cast can be interrupted and grey when it can't.
 
+**Experimental: buttons under the target's nameplate.** When you target an enemy out of
+combat, the clickable buttons attach under its nameplate and follow that mob through the
+fight. WoW doesn't let add-ons move clickable buttons during combat, so switching targets
+mid-fight leaves them under the first mob (clicks still cast on your current target). If
+that nameplate disappears, a secure script moves the buttons back next to the enemy bar.
+Off by default. Turn it on in the settings window or with `/abb nameplate on`.
+
 Forever runs on the modern (Midnight) engine, which hides enemy health and cooldown numbers
 from add-ons during combat. The add-on passes them straight to the game's own bars and
 cooldown timers, which can still display them.
@@ -57,6 +64,9 @@ cooldown timers, which can still display them.
 | `/abb width <80-600>` / `height <8-40>` | Enemy bar size |
 | `/abb scale <50-200>` | Overall scale |
 | `/abb show hostile\|any` | Show for attackable enemies only, or any target |
+| `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
+| `/abb nameplate on\|off` | Experimental: buttons under the target's nameplate |
+| `/abb plateoffset <-40-60>` | Distance between the nameplate and the buttons |
 | `/abb reset` | Default size and position (keeps abilities) |
 | `/abb clear` | Remove all abilities for this spec |
 
@@ -88,6 +98,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `Core.lua` | Namespace, saved variables, events, out-of-combat queue, startup |
 | `EnemyBar.lua` | The movable anchor plus the enemy health and cast bars |
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
+| `Nameplate.lua` | Experimental: attaches the buttons under the target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
 | `Options.lua` | Settings window and its entry in Settings → AddOns |
 | `Minimap.lua` | Minimap button and the minimap add-on menu entry |
