@@ -224,8 +224,11 @@ local function ApplyGroup(group)
     local plate, offset, side = group:GetParent(), layout.plateOffset, layout.plateSide
     group:ClearAllPoints()
     if side == "OVER" then
-        -- On top of the nameplate (needed for clicks to work); distance moves it down.
-        group:SetPoint("CENTER", plate, "CENTER", 0, -offset)
+        -- On top of the nameplate's health bar, the part the game uses for mouseover
+        -- (needed for clicks to work); distance moves it down. The nameplate frame itself is
+        -- much wider than the bar, so centering on it would miss the bar.
+        local bar = plate.HealthBarsContainer or plate.healthBar or plate
+        group:SetPoint("CENTER", bar, "CENTER", 0, -offset)
     elseif side == "TOP" then
         group:SetPoint("BOTTOM", plate, "TOP", 0, offset)
     elseif side == "LEFT" then
@@ -355,6 +358,22 @@ function ns:PlateStatus()
     end
     ns.Print(("Target's nameplate: unit %s (attribute %s), protected: %s, buttons: %s."):format(
         tostring(unitFrame.unit), tostring(unitFrame:GetAttribute("unit")), tostring((unitFrame:IsProtected())), state))
+
+    -- Where things sit on screen (left, bottom, width, height in screen pixels), to check
+    -- that the buttons really cover the health bar.
+    local function Rect(label, region)
+        if not region then return end
+        local ok, left, bottom, width, height = pcall(region.GetRect, region)
+        if ok and left then
+            local s = region:GetEffectiveScale()
+            ns.Print(("  %s: x %d, y %d, %d x %d"):format(label, left * s, bottom * s, width * s, height * s))
+        end
+    end
+    Rect("nameplate frame", plate)
+    Rect("health bar", unitFrame.HealthBarsContainer or unitFrame.healthBar)
+    if group then
+        Rect("buttons", group)
+    end
 end
 
 -- Choosing the abilities: + slots under the enemy bar while unlocked -------------
