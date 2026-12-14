@@ -31,6 +31,8 @@ local TOGGLES = {
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
     stance = { key = "stanceIcon", label = "Stance icon beside the buttons" },
+    glow = { key = "highlight", label = "Glow on the highest-priority ready ability" },
+    glowrange = { key = "highlightRange", label = "Out of range counts as not ready (glow)" },
 }
 
 local function ShowValue(spec)
@@ -97,6 +99,8 @@ local function Help()
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
     Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
+    Print(("  /abb glow on|off  [%s]   /abb glowrange on|off  [%s]  next-ability glow (order: Priority tab)"):format(
+        layout.highlight and "on" or "off", layout.highlightRange and "on" or "off"))
     Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
         layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
     Print(("  /abb plates on|off  [%s]  second set beside your target's nameplate"):format(layout.plateButtons and "on" or "off"))

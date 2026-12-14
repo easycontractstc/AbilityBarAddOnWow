@@ -45,6 +45,8 @@ ns.defaults = {
         powerHeight = 12, -- 8 or more fits the number
         powerText = true, -- current amount written inside the power bar
         stanceIcon = true, -- current stance/form icon at the left end of the buttons
+        highlight = true, -- gold glow on the highest-priority ready ability
+        highlightRange = true, -- out of range counts as not ready for the glow
     },
     minimap = {
         hide = false,
@@ -197,6 +199,7 @@ function ns:ADDON_LOADED(loadedName)
     -- Secure frames are created here, during the loading screen, where it is always allowed.
     self:CreateEnemyBar()
     self:CreateButtons()
+    self:CreateHighlights()
     self:CreatePowerBar()
     self:CreateStanceIcon()
     self:CreatePlateButtons()

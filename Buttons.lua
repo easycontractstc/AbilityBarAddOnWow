@@ -225,6 +225,11 @@ function ns:UpdateButton(btn)
         btn.count:SetText("")
     end
 
+    -- Remembered for the priority glow (Priority.lua).
+    btn.resolvedKind = kind
+    btn.usableNow = usable and not noPower
+    btn.inRange = inRange
+
     -- Tint: red = out of range, blue = not enough mana/rage/energy, grey = unusable.
     if inRange == false then
         btn.icon:SetVertexColor(1, 0.25, 0.25)
@@ -255,6 +260,9 @@ function ns:UpdateButtons()
         if btn:IsVisible() then
             ns:UpdateButton(btn)
         end
+    end
+    if ns.UpdateHighlights then
+        ns:UpdateHighlights()
     end
 end
 
