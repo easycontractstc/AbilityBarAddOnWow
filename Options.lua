@@ -1,6 +1,9 @@
 -- AbilityBarAddOnWow: Options
--- The settings window (minimap button, /abb, or Settings > AddOns > AbilityBar).
--- Two columns: setup and behavior on the left, sizes on the right.
+-- The settings window (minimap button, /abb, or Settings > AddOns > AbilityBar), in tabs:
+--   General    - lock/unlock, where the buttons sit, which targets show the bar
+--   Appearance - sizes, opacity, power bar, stance icon, tooltips
+--   Priority   - order of your main-bar abilities and the "next ability" glow
+--   Nameplate  - the second ability set beside your target's nameplate
 -- Changes made during combat are saved right away and applied when combat ends.
 
 local _, ns = ...
@@ -9,9 +12,11 @@ local COLUMN = 300 -- column width
 local GAP = 24 -- space between columns
 local PADDING = 20
 local WIDTH = PADDING * 2 + COLUMN * 2 + GAP
+local TOP = -76 -- where tab content starts (below the title and tab buttons)
 
 local window
-local controls = { sliders = {}, toggles = {}, choices = {} }
+local controls = { sliders = {}, toggles = {}, choices = {}, refreshers = {} }
+local tabs = {}
 
 local function Layout()
     return ns.db.layout
@@ -25,22 +30,22 @@ local function Apply()
     end
 end
 
--- A column places widgets top to bottom.
-local function Column(x)
-    return { x = x, y = -44 }
+-- A column places widgets top to bottom inside a tab page.
+local function Column(page, x)
+    return { page = page, x = x, y = TOP }
 end
 
 -- Widgets ------------------------------------------------------------------
 
 local function Header(col, text)
-    local label = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local label = col.page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("TOPLEFT", col.x, col.y)
     label:SetText(text)
     col.y = col.y - 18
 end
 
 local function Hint(col, text, height)
-    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local hint = col.page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", col.x, col.y)
     hint:SetWidth(COLUMN)
     hint:SetJustifyH("LEFT")
@@ -48,11 +53,18 @@ local function Hint(col, text, height)
     col.y = col.y - height
 end
 
-local function Button(text, width, onClick)
-    local btn = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+local function Button(parent, text, width, onClick)
+    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     btn:SetSize(width, 22)
     btn:SetText(text)
     btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+local function ColumnButton(col, text, width, onClick)
+    local btn = Button(col.page, text, width or COLUMN, onClick)
+    btn:SetPoint("TOPLEFT", col.x, col.y)
+    col.y = col.y - 26
     return btn
 end
 
@@ -61,7 +73,7 @@ local function Choice(col, key, options)
     local row = { buttons = {} }
     local width = math.floor((COLUMN - (#options - 1) * 4) / #options)
     for i, option in ipairs(options) do
-        local btn = Button(option.text, width, function()
+        local btn = Button(col.page, option.text, width, function()
             Layout()[key] = option.value
             Apply()
             row:Refresh()
@@ -84,14 +96,12 @@ local function Choice(col, key, options)
 end
 
 -- On/off button for a true/false layout setting.
-local function Toggle(col, label, key)
-    local btn = Button("", COLUMN, function(self)
+local function Toggle(col, label, key, onChange)
+    local btn = Button(col.page, "", COLUMN, function(self)
         Layout()[key] = not Layout()[key]
         Apply()
         self:Refresh()
-        if key == "plateButtons" then
-            ns:PlateButtonsHint()
-        end
+        if onChange then onChange() end
     end)
     btn:SetPoint("TOPLEFT", col.x, col.y)
     function btn:Refresh()
@@ -103,14 +113,14 @@ end
 
 -- Slider with a label and value. `percent` sliders store 0-1 but show 0-100.
 local function Slider(col, label, key, min, max, percent)
-    local text = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local text = col.page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     text:SetPoint("TOPLEFT", col.x, col.y)
     text:SetText(label)
 
-    local value = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    value:SetPoint("TOPRIGHT", window, "TOPLEFT", col.x + COLUMN, col.y)
+    local value = col.page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    value:SetPoint("TOPRIGHT", col.page, "TOPLEFT", col.x + COLUMN, col.y)
 
-    local slider = CreateFrame("Slider", nil, window, "UISliderTemplate")
+    local slider = CreateFrame("Slider", nil, col.page, "UISliderTemplate")
     slider:SetPoint("TOPLEFT", col.x, col.y - 14)
     slider:SetWidth(COLUMN)
     slider:SetHeight(16)
@@ -147,6 +157,147 @@ local function Slider(col, label, key, min, max, percent)
     col.y = col.y - 38
 end
 
+-- Tabs -----------------------------------------------------------------------
+
+local function SelectTab(index)
+    for i, tab in ipairs(tabs) do
+        if i == index then
+            tab.page:Show()
+            tab.button:LockHighlight()
+        else
+            tab.page:Hide()
+            tab.button:UnlockHighlight()
+        end
+    end
+    window.selectedTab = index
+end
+
+local function AddTab(name)
+    local index = #tabs + 1
+    local page = CreateFrame("Frame", nil, window)
+    page:SetAllPoints()
+    page:Hide()
+
+    local width = math.floor((WIDTH - 2 * PADDING - 3 * 4) / 4)
+    local button = Button(window, name, width, function()
+        SelectTab(index)
+    end)
+    button:SetPoint("TOPLEFT", PADDING + (index - 1) * (width + 4), -40)
+
+    tabs[index] = { page = page, button = button }
+    return page
+end
+
+-- Tab pages --------------------------------------------------------------------
+
+local function BuildGeneral(page)
+    local left = Column(page, PADDING)
+    controls.lock = ColumnButton(left, "", nil, function()
+        ns:SetLocked(not Layout().locked)
+    end)
+    Hint(left, "While unlocked: drag spells, macros or items onto the + slots, and drag the grey bar to move it. Shift-drag removes an ability.", 40)
+
+    Header(left, "Buttons sit")
+    Choice(left, "side", {
+        { text = "Above", value = "TOP" },
+        { text = "Below", value = "BOTTOM" },
+        { text = "Left", value = "LEFT" },
+        { text = "Right", value = "RIGHT" },
+    })
+
+    Header(left, "Show the bar for")
+    Choice(left, "showOn", {
+        { text = "Enemies", value = "hostile" },
+        { text = "Any target", value = "any" },
+    })
+
+    local right = Column(page, PADDING + COLUMN + GAP)
+    Header(right, "Bar")
+    local half = math.floor((COLUMN - 6) / 2)
+    local reset = Button(page, "Reset size & position", half, function()
+        ns:ResetLayout()
+    end)
+    reset:SetPoint("TOPLEFT", right.x, right.y)
+    local clear = Button(page, "Remove all abilities", half, function()
+        StaticPopup_Show("ABILITYBAR_CLEAR")
+    end)
+    clear:SetPoint("TOPLEFT", right.x + half + 6, right.y)
+    right.y = right.y - 26
+
+    controls.minimap = ColumnButton(right, "", nil, function()
+        ns:SetMinimapButtonShown(ns.db.minimap.hide)
+    end)
+    return math.min(left.y, right.y)
+end
+
+local function BuildAppearance(page)
+    local left = Column(page, PADDING)
+    Header(left, "Buttons")
+    Slider(left, "Button size", "buttonSize", 16, 80)
+    Slider(left, "Space between buttons", "spacing", 0, 40)
+    Slider(left, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(left, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
+    Toggle(left, "Hide abilities while on cooldown", "hideOnCooldown")
+    Toggle(left, "Ability tooltips while locked", "tooltips")
+    Toggle(left, "Stance icon beside the buttons", "stanceIcon")
+
+    local right = Column(page, PADDING + COLUMN + GAP)
+    Header(right, "Enemy bar")
+    Slider(right, "Enemy bar width", "barWidth", 80, 600)
+    Slider(right, "Enemy bar height", "barHeight", 8, 40)
+    Slider(right, "Overall scale", "scale", 50, 200, true)
+    right.y = right.y - 6
+    Header(right, "Power bar")
+    Toggle(right, "Rage / energy / mana bar above the buttons", "powerBar")
+    Toggle(right, "Amount shown inside the power bar", "powerText")
+    Slider(right, "Power bar height (8+ shows the amount)", "powerHeight", 2, 24)
+    return math.min(left.y, right.y)
+end
+
+local function BuildPriority(page)
+    -- The list spans the full width (each row has a name, "Only if missing", Up and Down).
+    local top = Column(page, PADDING)
+    Header(top, "Priority (top = most important = leftmost button)")
+    local list = ns:CreatePriorityList(page, top.x, top.y, WIDTH - 2 * PADDING)
+    table.insert(controls.refreshers, list)
+    local below = top.y - list:GetHeight() - 10
+
+    local left = Column(page, PADDING)
+    left.y = below
+    Header(left, "Next-ability glow")
+    Toggle(left, "Glow on the highest-priority ready ability", "highlight")
+    Toggle(left, "Out of range counts as not ready", "highlightRange")
+    Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+
+    local right = Column(page, PADDING + COLUMN + GAP)
+    right.y = below
+    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute).\n\nThe order is also the bar order. It can't change during combat, and buttons can't slide over or swap spells mid-fight (WoW freezes them in combat).", 120)
+    return math.min(left.y, right.y)
+end
+
+local function BuildNameplate(page)
+    local left = Column(page, PADDING)
+    Header(left, "Nameplate abilities")
+    Toggle(left, "Abilities beside your target's nameplate", "plateButtons", function()
+        ns:PlateButtonsHint()
+    end)
+    Hint(left, "A second set (e.g. Charge, Intercept, interrupts). To switch target: click an enemy's nameplate, then the ability beside it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
+    Header(left, "Position on the nameplate")
+    Choice(left, "plateSide", {
+        { text = "Right", value = "RIGHT" },
+        { text = "Left", value = "LEFT" },
+        { text = "Below", value = "BOTTOM" },
+        { text = "Above", value = "TOP" },
+    })
+
+    local right = Column(page, PADDING + COLUMN + GAP)
+    Header(right, "Size")
+    Slider(right, "How many", "plateCount", 1, 6)
+    Slider(right, "Button size", "plateButtonSize", 14, 48)
+    Slider(right, "Distance from the nameplate", "plateOffset", -40, 60)
+    return math.min(left.y, right.y)
+end
+
 -- Window -------------------------------------------------------------------
 
 local function CreateWindow()
@@ -178,87 +329,22 @@ local function CreateWindow()
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
 
-    -- Left column: setup and behavior --------------------------------------
-    local left = Column(PADDING)
+    local lowest = 0
+    for _, build in ipairs({
+        { "General", BuildGeneral },
+        { "Appearance", BuildAppearance },
+        { "Priority", BuildPriority },
+        { "Nameplate", BuildNameplate },
+    }) do
+        lowest = math.min(lowest, build[2](AddTab(build[1])))
+    end
 
-    controls.lock = Button("", COLUMN, function()
-        ns:SetLocked(not Layout().locked)
-    end)
-    controls.lock:SetPoint("TOPLEFT", left.x, left.y)
-    left.y = left.y - 26
-    Hint(left, "While unlocked: drag spells, macros or items onto the + slots, and drag the grey bar to move it. Shift-drag removes an ability.", 40)
-
-    Header(left, "Buttons sit")
-    Choice(left, "side", {
-        { text = "Above", value = "TOP" },
-        { text = "Below", value = "BOTTOM" },
-        { text = "Left", value = "LEFT" },
-        { text = "Right", value = "RIGHT" },
-    })
-
-    Header(left, "Show the bar for")
-    Choice(left, "showOn", {
-        { text = "Enemies", value = "hostile" },
-        { text = "Any target", value = "any" },
-    })
-
-    left.y = left.y - 6
-    Header(left, "Nameplate abilities")
-    Toggle(left, "Abilities beside your target's nameplate", "plateButtons")
-    Hint(left, "A second set (e.g. Charge, Intercept, interrupts). To switch target: click an enemy's nameplate, then the ability beside it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
-    Header(left, "Position on the nameplate")
-    Choice(left, "plateSide", {
-        { text = "Right", value = "RIGHT" },
-        { text = "Left", value = "LEFT" },
-        { text = "Below", value = "BOTTOM" },
-        { text = "Above", value = "TOP" },
-    })
-    Slider(left, "How many", "plateCount", 1, 6)
-    Slider(left, "Button size", "plateButtonSize", 14, 48)
-    Slider(left, "Distance from the nameplate", "plateOffset", -40, 60)
-
-    -- Right column: sizes and display ------------------------------------------
-    local right = Column(PADDING + COLUMN + GAP)
-
-    Header(right, "Size")
-    Slider(right, "Button size", "buttonSize", 16, 80)
-    Slider(right, "Space between buttons", "spacing", 0, 40)
-    Slider(right, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
-    Slider(right, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
-    Slider(right, "Enemy bar width", "barWidth", 80, 600)
-    Slider(right, "Enemy bar height", "barHeight", 8, 40)
-    Slider(right, "Overall scale", "scale", 50, 200, true)
-
-    right.y = right.y - 6
-    Header(right, "Display")
-    Toggle(right, "Ability tooltips while locked", "tooltips")
-    Toggle(right, "Stance icon beside the buttons", "stanceIcon")
-    Toggle(right, "Rage / energy / mana bar above the buttons", "powerBar")
-    Toggle(right, "Amount shown inside the power bar", "powerText")
-    Slider(right, "Power bar height (8+ shows the amount)", "powerHeight", 2, 24)
-
-    local half = math.floor((COLUMN - 6) / 2)
-    local reset = Button("Reset size & position", half, function()
-        ns:ResetLayout()
-    end)
-    reset:SetPoint("TOPLEFT", right.x, right.y)
-    local clear = Button("Remove all abilities", half, function()
-        StaticPopup_Show("ABILITYBAR_CLEAR")
-    end)
-    clear:SetPoint("TOPLEFT", right.x + half + 6, right.y)
-    right.y = right.y - 26
-
-    controls.minimap = Button("", COLUMN, function()
-        ns:SetMinimapButtonShown(ns.db.minimap.hide)
-    end)
-    controls.minimap:SetPoint("TOPLEFT", right.x, right.y)
-    right.y = right.y - 26
-
-    window:SetHeight(-math.min(left.y, right.y) + 12)
+    window:SetHeight(-lowest + 12)
     window:SetScript("OnShow", function()
         window.warned = false
         ns:RefreshOptions()
     end)
+    SelectTab(1)
 end
 
 StaticPopupDialogs["ABILITYBAR_CLEAR"] = {
@@ -284,6 +370,9 @@ function ns:RefreshOptions()
     end
     for _, slider in ipairs(controls.sliders) do
         slider:Refresh()
+    end
+    for _, refresher in ipairs(controls.refreshers) do
+        refresher:Refresh()
     end
     controls.minimap:SetText(ns.db.minimap.hide and "Show minimap button" or "Hide minimap button")
 end

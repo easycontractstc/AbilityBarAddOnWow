@@ -225,6 +225,13 @@ function ns:UpdateButton(btn)
         btn.count:SetText("")
     end
 
+    -- Remembered for the priority glow (Priority.lua). "Usable but short on power" is kept
+    -- apart, so the glow can wait for rage instead of skipping to a cheaper ability.
+    btn.resolvedKind = kind
+    btn.usableNow = usable and not noPower
+    btn.onlyShortOnPower = (not usable) and noPower and true or false
+    btn.inRange = inRange
+
     -- Tint: red = out of range, blue = not enough mana/rage/energy, grey = unusable.
     if inRange == false then
         btn.icon:SetVertexColor(1, 0.25, 0.25)
@@ -236,17 +243,26 @@ function ns:UpdateButton(btn)
         btn.icon:SetVertexColor(1, 1, 1)
     end
 
-    -- See-through while it can't be used, to free up the view.
+    -- See-through while it can't be used, to free up the view. On cooldown it can instead
+    -- disappear completely ("Hide abilities while on cooldown"); the slot stays in place,
+    -- because buttons can't move during combat.
     local fade = layout.fadeAlpha
-    if not usable then
-        btn:SetAlpha(fade)
-    elseif btn.fadeDuration then
+    local readyAlpha = usable and 1 or fade
+    local cooldownAlpha = layout.hideOnCooldown and 0 or fade
+    -- Pop-in: invisible until the game says it's usable (Overpower after a dodge, Revenge
+    -- after a block, Execute below 20%...), and while on cooldown. Short on rage still
+    -- shows it (faded), since it's lit up and just waiting for rage.
+    if slot.popIn and layout.locked then
+        readyAlpha = usable and 1 or (noPower and fade or 0)
+        cooldownAlpha = 0
+    end
+    if btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us.
-        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), fade, 1)
+        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), cooldownAlpha, readyAlpha)
     elseif btn.cdDuration and btn.cdDuration > GCD_MAX and (btn.cdStart + btn.cdDuration) > GetTime() then
-        btn:SetAlpha(fade)
+        btn:SetAlpha(cooldownAlpha)
     else
-        btn:SetAlpha(1)
+        btn:SetAlpha(readyAlpha)
     end
 end
 
@@ -255,6 +271,9 @@ function ns:UpdateButtons()
         if btn:IsVisible() then
             ns:UpdateButton(btn)
         end
+    end
+    if ns.UpdateHighlights then
+        ns:UpdateHighlights()
     end
 end
 

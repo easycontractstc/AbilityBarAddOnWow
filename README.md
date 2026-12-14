@@ -31,7 +31,19 @@ attached to it. It appears when you target an enemy.
    character and per spec.
 
 **Settings window:** left-click the minimap button, type `/abb`, or open
-Settings → AddOns → AbilityBar.
+Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate.
+
+**Priority and next-ability glow.** In the Priority tab, order your main-bar abilities
+(top = most important; the order is also the left-to-right order on the bar). During a
+fight the highest-priority ability that's ready (off cooldown, affordable, usable, in range)
+gets a gold glow, so you always know what to click next. Being short on rage doesn't skip
+it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide over or swap
+in during combat (WoW freezes clickable buttons), so an ability on cooldown leaves its slot
+in place; "Hide abilities while on cooldown" makes it invisible meanwhile. Per ability, "Only if missing" makes
+it count only while your debuff from it (e.g. Rend) isn't on the target. "Pop-in"
+makes an ability invisible until the game says it's usable (Overpower, Revenge, Execute). The glow works even though the
+game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
+opacity the game sets from the hidden cooldown state.
 
 Buttons show a cooldown sweep with time remaining and turn see-through while on cooldown
 or unusable. They turn red when the target is out of range and blue when you lack
@@ -72,6 +84,10 @@ cooldown timers, which can still display them.
 | `/abb scale <50-200>` | Overall scale |
 | `/abb show hostile\|any` | Show for attackable enemies only, or any target |
 | `/abb power on\|off` / `powertext on\|off` / `powerheight <2-24>` | Rage/energy/mana bar above the buttons (game's own bar texture), with the amount inside it |
+| `/abb glow on\|off` / `glowrange on\|off` | Gold glow on the highest-priority ready ability (order set in the Priority tab) |
+| `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
+| `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
+| `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, beside your target's nameplate) |
@@ -110,6 +126,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `EnemyBar.lua` | The movable anchor plus the enemy health and cast bars |
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
+| `Priority.lua` | Priority list (Priority tab), next-ability glow, debuff tracking |
 | `Stance.lua` | Current stance/form icon beside the main buttons |
 | `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |

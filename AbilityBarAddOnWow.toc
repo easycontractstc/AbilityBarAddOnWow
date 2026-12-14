@@ -13,6 +13,7 @@ Compat.lua
 Core.lua
 EnemyBar.lua
 Buttons.lua
+Priority.lua
 PowerBar.lua
 Stance.lua
 PlateButtons.lua
