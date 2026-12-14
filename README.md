@@ -64,7 +64,7 @@ cooldown timers, which can still display them.
 | `/abb width <80-600>` / `height <8-40>` | Enemy bar size |
 | `/abb scale <50-200>` | Overall scale |
 | `/abb show hostile\|any` | Show for attackable enemies only, or any target |
-| `/abb power on\|off` / `powerheight <2-16>` | Thin rage/energy/mana bar above the buttons |
+| `/abb power on\|off` / `powertext on\|off` / `powerheight <2-24>` | Rage/energy/mana bar above the buttons (game's own bar texture), with the amount inside it |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb nameplate on\|off` | Experimental: buttons under the target's nameplate |
 | `/abb plateoffset <-40-60>` | Distance between the nameplate and the buttons |

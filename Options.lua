@@ -205,7 +205,8 @@ local function CreateWindow()
     Header(left, "Display")
     Toggle(left, "Ability tooltips while locked", "tooltips")
     Toggle(left, "Rage / energy / mana bar above the buttons", "powerBar")
-    Slider(left, "Power bar height", "powerHeight", 2, 16)
+    Toggle(left, "Amount shown inside the power bar", "powerText")
+    Slider(left, "Power bar height (8+ shows the amount)", "powerHeight", 2, 24)
 
     left.y = left.y - 6
     Header(left, "Experimental")

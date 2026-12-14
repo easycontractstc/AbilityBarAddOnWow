@@ -17,7 +17,7 @@ local NUMBERS = {
     fade = { key = "fadeAlpha", min = 0, max = 100, percent = true, label = "Opacity while unavailable" },
     scale = { key = "scale", min = 50, max = 200, percent = true, label = "Overall scale" },
     plateoffset = { key = "plateOffset", min = -40, max = 60, label = "Distance below the nameplate" },
-    powerheight = { key = "powerHeight", min = 2, max = 16, label = "Power bar height" },
+    powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
 }
 
 -- On/off settings: command -> layout key and label.
@@ -25,6 +25,7 @@ local TOGGLES = {
     nameplate = { key = "attachToPlate", label = "Buttons under the target's nameplate (experimental)" },
     tooltips = { key = "tooltips", label = "Ability tooltips while locked" },
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
+    powertext = { key = "powerText", label = "Amount shown inside the power bar" },
 }
 
 local function ShowValue(spec)
@@ -89,7 +90,8 @@ local function Help()
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
     Print(("  /abb tooltips on|off  [%s]"):format(layout.tooltips and "on" or "off"))
-    Print(("  /abb power on|off  [%s]   /abb powerheight <2-16>  [%s]"):format(layout.powerBar and "on" or "off", ShowValue(NUMBERS.powerheight)))
+    Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
+        layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
     Print(("  /abb nameplate on|off  [%s]  experimental: buttons under the target's nameplate"):format(layout.attachToPlate and "on" or "off"))
     Print(("  /abb plateoffset <-40-60>  [%s]"):format(ShowValue(NUMBERS.plateoffset)))
     Print("  /abb minimap  - show or hide the minimap button")

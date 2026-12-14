@@ -39,7 +39,8 @@ ns.defaults = {
         plateOffset = 0, -- distance below the nameplate (negative = higher)
         tooltips = false, -- ability tooltips while locked (always shown while unlocked)
         powerBar = true, -- thin rage/energy/mana bar above the buttons
-        powerHeight = 5,
+        powerHeight = 12, -- 8 or more fits the number
+        powerText = true, -- current amount written inside the power bar
     },
     minimap = {
         hide = false,
@@ -159,6 +160,14 @@ function ns:ADDON_LOADED(loadedName)
     AbilityBarAddOnWowDB = AbilityBarAddOnWowDB or {}
     ApplyDefaults(AbilityBarAddOnWowDB, self.defaults)
     self.db = AbilityBarAddOnWowDB
+
+    -- The power bar's first default (5) was too thin for the number added later.
+    if not self.db.powerHeightUpdated then
+        self.db.powerHeightUpdated = true
+        if self.db.layout.powerHeight == 5 then
+            self.db.layout.powerHeight = self.defaults.layout.powerHeight
+        end
+    end
 
     AbilityBarAddOnWowCharDB = AbilityBarAddOnWowCharDB or {}
     ApplyDefaults(AbilityBarAddOnWowCharDB, self.charDefaults)
