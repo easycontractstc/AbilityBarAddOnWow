@@ -1,5 +1,5 @@
 -- AbilityBarAddOnWow: Core
--- Entry point. Sets up the add-on namespace, saved variables, events and slash commands.
+-- Namespace, saved variables, event handling and the out-of-combat queue.
 
 local addonName, ns = ...
 
@@ -14,9 +14,33 @@ if version:find("@project%-version@") then
 end
 ns.version = version
 
--- Default settings. New keys added here are filled in for existing users on load.
-local defaults = {
+ns.MAX_BUTTONS = 12
+
+-- Account-wide settings. New keys added here are filled in for existing users on load.
+ns.defaults = {
     debug = false,
+    layout = {
+        point = "CENTER",
+        relPoint = "CENTER",
+        x = 0,
+        y = -150,
+        scale = 1,
+        barWidth = 220,
+        barHeight = 18,
+        castHeight = 12,
+        buttonSize = 36,
+        spacing = 4,
+        numButtons = 6,
+        side = "TOP", -- TOP, BOTTOM, LEFT or RIGHT of the enemy bar
+        fadeAlpha = 0.35, -- opacity of buttons on cooldown or unusable
+        showOn = "hostile", -- "hostile" or "any" target
+        locked = false,
+    },
+}
+
+-- Per-character settings: abilities are stored per spec group.
+ns.charDefaults = {
+    specs = {},
 }
 
 local function Print(...)
@@ -31,10 +55,22 @@ local function Debug(...)
 end
 ns.Debug = Debug
 
+local function DeepCopy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local copy = {}
+    for k, v in pairs(value) do
+        copy[k] = DeepCopy(v)
+    end
+    return copy
+end
+ns.DeepCopy = DeepCopy
+
 local function ApplyDefaults(db, defs)
     for key, value in pairs(defs) do
         if db[key] == nil then
-            db[key] = value
+            db[key] = DeepCopy(value)
         elseif type(value) == "table" and type(db[key]) == "table" then
             ApplyDefaults(db[key], value)
         end
@@ -53,12 +89,57 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 function ns:RegisterEvent(event)
-    frame:RegisterEvent(event)
+    return ns.C.TryRegisterEvent(frame, event)
 end
 
 function ns:UnregisterEvent(event)
     frame:UnregisterEvent(event)
 end
+
+-- Out-of-combat queue -------------------------------------------------------
+-- Clickable buttons can't be changed, moved, shown or hidden during combat.
+-- Anything that does that goes through here and waits for combat to end.
+
+local pending = {}
+
+function ns:RunOutOfCombat(key, fn)
+    if InCombatLockdown() then
+        pending[key] = fn
+        return false
+    end
+    fn()
+    return true
+end
+
+function ns:PLAYER_REGEN_ENABLED()
+    for key, fn in pairs(pending) do
+        pending[key] = nil
+        fn()
+    end
+end
+
+function ns:PLAYER_REGEN_DISABLED()
+    if not self.db.layout.locked then
+        Print("The bar is still unlocked. Type /abb lock after combat.")
+    end
+end
+
+-- Abilities for the active spec ---------------------------------------------
+
+function ns:GetSlots()
+    local key = self.C.GetSpecKey()
+    local specs = self.charDB.specs
+    specs[key] = specs[key] or { slots = {} }
+    return specs[key].slots
+end
+
+local function OnSpecChanged()
+    ns:RunOutOfCombat("slots", function()
+        ns:RefreshSlots()
+    end)
+end
+
+-- Startup -------------------------------------------------------------------
 
 function ns:ADDON_LOADED(loadedName)
     if loadedName ~= addonName then
@@ -67,33 +148,55 @@ function ns:ADDON_LOADED(loadedName)
     self:UnregisterEvent("ADDON_LOADED")
 
     AbilityBarAddOnWowDB = AbilityBarAddOnWowDB or {}
-    ApplyDefaults(AbilityBarAddOnWowDB, defaults)
+    ApplyDefaults(AbilityBarAddOnWowDB, self.defaults)
     self.db = AbilityBarAddOnWowDB
 
+    AbilityBarAddOnWowCharDB = AbilityBarAddOnWowCharDB or {}
+    ApplyDefaults(AbilityBarAddOnWowCharDB, self.charDefaults)
+    self.charDB = AbilityBarAddOnWowCharDB
+
+    -- Secure frames are created here, during the loading screen, where it is always allowed.
+    self:CreateEnemyBar()
+    self:CreateButtons()
+
     self:RegisterEvent("PLAYER_LOGIN")
+    self:RegisterEvent("PLAYER_REGEN_ENABLED")
+    self:RegisterEvent("PLAYER_REGEN_DISABLED")
+    self:RegisterEvent("UPDATE_MACROS")
+    self:RegisterEvent("SPELLS_CHANGED")
+
+    -- Dual-spec change events differ between clients; register whichever exist.
+    self.ACTIVE_TALENT_GROUP_CHANGED = OnSpecChanged
+    self.ACTIVE_PLAYER_SPECIALIZATION_CHANGED = OnSpecChanged
+    self:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+    self:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
 end
 
 function ns:PLAYER_LOGIN()
-    Print(("v%s loaded. Type /abb for options."):format(self.version))
+    self:RefreshSlots()
+
+    local hasAbilities = next(self.slots) ~= nil
+    if self.db.layout.locked then
+        Print(("v%s loaded. Type /abb for options."):format(self.version))
+    elseif not hasAbilities then
+        Print(("v%s loaded. The bar is unlocked in the middle of your screen:"):format(self.version))
+        Print("  drag spells, macros or items onto the + slots,")
+        Print("  drag the grey enemy bar to move it, then type /abb lock.")
+    else
+        Print(("v%s loaded. The bar is unlocked; type /abb lock when it's set up."):format(self.version))
+    end
+end
+
+-- Macro icons and spell lists can change; the button ticker picks up icons, this
+-- re-applies what each button casts (only possible out of combat).
+function ns:UPDATE_MACROS()
+    OnSpecChanged()
+end
+
+function ns:SPELLS_CHANGED()
+    if self.slots then
+        self:UpdateButtons()
+    end
 end
 
 ns:RegisterEvent("ADDON_LOADED")
-
--- Slash commands
-SLASH_ABILITYBARADDONWOW1 = "/abb"
-SLASH_ABILITYBARADDONWOW2 = "/abilitybar"
-
-SlashCmdList.ABILITYBARADDONWOW = function(msg)
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
-
-    if cmd == "debug" then
-        ns.db.debug = not ns.db.debug
-        Print("Debug mode", ns.db.debug and "|cff00ff00on|r" or "|cffff0000off|r")
-    elseif cmd == "version" then
-        Print("Version", ns.version)
-    else
-        Print("Commands:")
-        Print("  /abb version - show the add-on version")
-        Print("  /abb debug - toggle debug messages")
-    end
-end
