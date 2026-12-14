@@ -110,6 +110,7 @@ local function Help()
     Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
         ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
     Print(("  /abb plateside right|left|below|above  [%s]"):format(layout.plateSide:lower()))
+    Print("  /abb auras  - for \"Only if missing\" abilities: is your debuff on the target?")
     Print("  /abb platestatus  - what the nameplate abilities see (for troubleshooting)")
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
@@ -183,6 +184,8 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         local where = (side == "TOP" and "above") or (side == "BOTTOM" and "below")
             or ("to the " .. arg .. " of")
         Print("Nameplate abilities now sit " .. where .. " the nameplate.")
+    elseif cmd == "auras" then
+        ns:AuraStatus()
     elseif cmd == "platestatus" then
         ns:PlateStatus()
     elseif cmd == "minimap" then

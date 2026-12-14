@@ -255,18 +255,23 @@ local function BuildAppearance(page)
 end
 
 local function BuildPriority(page)
-    local left = Column(page, PADDING)
-    Header(left, "Priority (top = most important = leftmost button)")
-    local list = ns:CreatePriorityList(page, left.x, left.y, COLUMN)
+    -- The list spans the full width (each row has a name, "Only if missing", Up and Down).
+    local top = Column(page, PADDING)
+    Header(top, "Priority (top = most important = leftmost button)")
+    local list = ns:CreatePriorityList(page, top.x, top.y, WIDTH - 2 * PADDING)
     table.insert(controls.refreshers, list)
-    left.y = left.y - list:GetHeight() - 6
+    local below = top.y - list:GetHeight() - 10
+
+    local left = Column(page, PADDING)
+    left.y = below
+    Header(left, "Next-ability glow")
+    Toggle(left, "Glow on the highest-priority ready ability", "highlight")
+    Toggle(left, "Out of range counts as not ready", "highlightRange")
+    Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
 
     local right = Column(page, PADDING + COLUMN + GAP)
-    Header(right, "Next-ability glow")
-    Toggle(right, "Glow on the highest-priority ready ability", "highlight")
-    Toggle(right, "Out of range counts as not ready", "highlightRange")
-    Toggle(right, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
-    Hint(right, "During a fight, the first ability in your list that is off cooldown and usable gets a gold glow. Reactive abilities like Overpower or Execute count only when the game allows them. With \"Wait for rage\" on, the glow stays on your top ability while you build rage.\n\nMoving an ability in this list also moves it on the bar. Order can't change during combat, and buttons can't slide over when one goes on cooldown (WoW freezes them in combat).", 150)
+    right.y = below
+    Hint(right, "The first ability in your list that is off cooldown and usable glows gold. Reactive abilities (Overpower, Execute) count only when the game allows them. \"Only if missing\": the ability counts only while your debuff from it (e.g. Rend) is missing on the target; check with /abb auras.\n\nThe order is also the bar order. It can't change during combat, and buttons can't slide over (WoW freezes them in combat).", 110)
     return math.min(left.y, right.y)
 end
 

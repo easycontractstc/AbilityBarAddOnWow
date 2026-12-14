@@ -39,7 +39,8 @@ fight the highest-priority ability that's ready (off cooldown, affordable, usabl
 gets a gold glow, so you always know what to click next. Being short on rage doesn't skip
 it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide over or swap
 in during combat (WoW freezes clickable buttons), so an ability on cooldown leaves its slot
-in place; "Hide abilities while on cooldown" makes it invisible meanwhile. The glow works even though the
+in place; "Hide abilities while on cooldown" makes it invisible meanwhile. Per ability, "Only if missing" makes
+it count only while your debuff from it (e.g. Rend) isn't on the target. The glow works even though the
 game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
 opacity the game sets from the hidden cooldown state.
 
@@ -85,6 +86,7 @@ cooldown timers, which can still display them.
 | `/abb glow on\|off` / `glowrange on\|off` | Gold glow on the highest-priority ready ability (order set in the Priority tab) |
 | `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
 | `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
+| `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, beside your target's nameplate) |

@@ -91,9 +91,20 @@ function ns:CreatePriorityList(parent, x, y, width)
             ns:SwapSlots(i, i - 1)
         end)
 
+        -- Per ability: only glow while your debuff from it is missing on the target (Rend...).
+        row.missing = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.missing:SetSize(150, 20)
+        row.missing:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.missing:SetScript("OnClick", function()
+            local slot = ns.slots and ns.slots[i]
+            if not slot then return end
+            slot.whenMissing = not slot.whenMissing or nil
+            list:Refresh()
+        end)
+
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-        row.name:SetPoint("RIGHT", row.up, "LEFT", -4, 0)
+        row.name:SetPoint("RIGHT", row.missing, "LEFT", -6, 0)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
 
@@ -104,9 +115,12 @@ function ns:CreatePriorityList(parent, x, y, width)
         local count = ns.db.layout.numButtons
         for i, row in ipairs(self.rows) do
             if i <= count then
-                local label, icon = SlotLabel(ns.slots and ns.slots[i])
+                local slot = ns.slots and ns.slots[i]
+                local label, icon = SlotLabel(slot)
                 row.name:SetText(label)
                 row.icon:SetTexture(icon)
+                row.missing:SetEnabled(slot ~= nil)
+                row.missing:SetText("Only if missing: " .. ((slot and slot.whenMissing) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.up:SetEnabled(i > 1)
                 row.down:SetEnabled(i < count)
                 row:Show()
@@ -177,9 +191,60 @@ function ns:CreateHighlights()
     end
 end
 
+-- Debuffs ------------------------------------------------------------------------------
+
+-- The spell name an ability's debuff has (a macro uses its #showtooltip spell).
+local function DebuffName(slot)
+    local kind, ref = ns.Resolve(slot)
+    if kind ~= "spell" then return end
+    return (ns.C.GetSpellInfo(ref))
+end
+
+-- Is YOUR debuff from this ability on the target? Returns true, false, or nil when the
+-- game hides it from add-ons (then it's treated as not there, so the ability still glows).
+local function TargetHasMyDebuff(slot)
+    local name = DebuffName(slot)
+    if not name or not UnitExists("target") or not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then
+        return nil
+    end
+    local ok, found = pcall(function()
+        local aura = C_UnitAuras.GetAuraDataBySpellName("target", name, "HARMFUL|PLAYER")
+        return aura ~= nil
+    end)
+    if not ok then
+        return nil
+    end
+    return found
+end
+ns.TargetHasMyDebuff = TargetHasMyDebuff
+
+-- /abb auras: what the add-on sees for abilities set to "Only if missing".
+function ns:AuraStatus()
+    local any = false
+    for i = 1, ns.db.layout.numButtons do
+        local slot = ns.slots and ns.slots[i]
+        if slot and slot.whenMissing then
+            any = true
+            local name = DebuffName(slot) or "?"
+            local state = TargetHasMyDebuff(slot)
+            local text = (state == true and "|cff00ff00on your target|r")
+                or (state == false and "|cffffd200missing on your target|r")
+                or (UnitExists("target") and "|cffff6060hidden by the game|r" or "no target")
+            ns.Print(("%d. %s: %s"):format(i, name, text))
+        end
+    end
+    if not any then
+        ns.Print("No abilities are set to \"Only if missing\" (Priority tab).")
+    end
+end
+
 -- "ready", "notready", or "cooldown" (= ready unless the hidden cooldown is running).
 local function SlotState(btn, layout)
     if not btn.slot or not btn:IsShown() or not btn.resolvedKind then
+        return "notready"
+    end
+    -- "Only if missing": your debuff from it is already on the target, so it isn't needed.
+    if btn.slot.whenMissing and TargetHasMyDebuff(btn.slot) == true then
         return "notready"
     end
     -- Short on rage/energy/mana only: with "wait for power" on, it still counts, so the
