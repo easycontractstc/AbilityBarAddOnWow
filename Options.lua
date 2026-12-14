@@ -268,10 +268,14 @@ local function BuildPriority(page)
     Toggle(left, "Glow on the highest-priority ready ability", "highlight")
     Toggle(left, "Out of range counts as not ready", "highlightRange")
     Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+    left.y = left.y - 4
+    Header(left, "Rotation button")
+    Toggle(left, "Rotation button at the left of the bar", "rotation")
+    Slider(left, "Rotation button size", "rotationSize", 24, 96)
 
     local right = Column(page, PADDING + COLUMN + GAP)
     right.y = below
-    Hint(right, "The first ability in your list that is off cooldown and usable glows gold. Reactive abilities (Overpower, Execute) count only when the game allows them. \"Only if missing\": the ability counts only while your debuff from it (e.g. Rend) is missing on the target; check with /abb auras.\n\nThe order is also the bar order. It can't change during combat, and buttons can't slide over (WoW freezes them in combat).", 110)
+    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute).\n\nRotation button: one click casts the first ability in your list the game can cast right now (shown on it). It can't wait for rage, and leaves out your macros and \"Only if missing\" abilities.\n\nThe order is also the bar order; it can't change in combat.", 170)
     return math.min(left.y, right.y)
 end
 

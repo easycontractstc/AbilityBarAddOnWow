@@ -91,15 +91,27 @@ function ns:CreatePriorityList(parent, x, y, width)
             ns:SwapSlots(i, i - 1)
         end)
 
+        -- Per ability: invisible until usable (reactive abilities like Overpower, Revenge).
+        row.popIn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.popIn:SetSize(100, 20)
+        row.popIn:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.popIn:SetScript("OnClick", function()
+            local slot = ns.slots and ns.slots[i]
+            if not slot then return end
+            slot.popIn = not slot.popIn or nil
+            list:Refresh()
+        end)
+
         -- Per ability: only glow while your debuff from it is missing on the target (Rend...).
         row.missing = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
         row.missing:SetSize(150, 20)
-        row.missing:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.missing:SetPoint("RIGHT", row.popIn, "LEFT", -4, 0)
         row.missing:SetScript("OnClick", function()
             local slot = ns.slots and ns.slots[i]
             if not slot then return end
             slot.whenMissing = not slot.whenMissing or nil
             list:Refresh()
+            ns:ApplyLayout() -- the Rotation button leaves these out: rebuild its macro
         end)
 
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -121,6 +133,8 @@ function ns:CreatePriorityList(parent, x, y, width)
                 row.icon:SetTexture(icon)
                 row.missing:SetEnabled(slot ~= nil)
                 row.missing:SetText("Only if missing: " .. ((slot and slot.whenMissing) and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.popIn:SetEnabled(slot ~= nil)
+                row.popIn:SetText("Pop-in: " .. ((slot and slot.popIn) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.up:SetEnabled(i > 1)
                 row.down:SetEnabled(i < count)
                 row:Show()
@@ -363,6 +377,10 @@ local function SetOwn(frame, state, btn)
     end
 end
 
+-- Shared with the Rotation button's face (Rotation.lua), which uses the same trick.
+ns.SetGate = SetGate
+ns.SetOwn = SetOwn
+
 -- Called after every button update (about 10 times a second while the bar is visible).
 function ns:UpdateHighlights()
     local layout = ns.db.layout
@@ -384,5 +402,9 @@ function ns:UpdateHighlights()
             SetOwn(chain.own, states[k], btn)
             chain.own:Show()
         end
+    end
+
+    if ns.UpdateRotationFace then
+        ns:UpdateRotationFace()
     end
 end

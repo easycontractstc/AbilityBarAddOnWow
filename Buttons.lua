@@ -83,6 +83,9 @@ function ns:UpdateClickRegistration()
         if ns.UpdatePlateClickRegistration then
             ns:UpdatePlateClickRegistration(mode)
         end
+        if ns.UpdateRotationClickRegistration then
+            ns:UpdateRotationClickRegistration(mode)
+        end
     end)
 end
 
@@ -249,6 +252,13 @@ function ns:UpdateButton(btn)
     local fade = layout.fadeAlpha
     local readyAlpha = usable and 1 or fade
     local cooldownAlpha = layout.hideOnCooldown and 0 or fade
+    -- Pop-in: invisible until the game says it's usable (Overpower after a dodge, Revenge
+    -- after a block, Execute below 20%...), and while on cooldown. Short on rage still
+    -- shows it (faded), since it's lit up and just waiting for rage.
+    if slot.popIn and layout.locked then
+        readyAlpha = usable and 1 or (noPower and fade or 0)
+        cooldownAlpha = 0
+    end
     if btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us.
         btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), cooldownAlpha, readyAlpha)

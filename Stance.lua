@@ -68,7 +68,7 @@ function ns:LayoutStanceIcon(layout)
     local size = math.max(12, math.floor(layout.buttonSize * 0.75))
     frame:ClearAllPoints()
     frame:SetSize(size, size)
-    frame:SetPoint("RIGHT", ns.holder, "LEFT", -GAP, 0)
+    frame:SetPoint("RIGHT", ns.LeftEdgeFrame and ns:LeftEdgeFrame() or ns.holder, "LEFT", -GAP, 0)
     frame.label:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.32)), "OUTLINE")
     ns:UpdateStanceIcon()
 end
