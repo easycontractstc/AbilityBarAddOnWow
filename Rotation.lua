@@ -36,6 +36,7 @@ local nextSwing = {} -- [main slot index] = true for "on next swing" abilities
 -- Which main-bar abilities take part in the rotation.
 local function Eligible(slot)
     return slot and (slot.kind == "spell" or slot.kind == "item") and not slot.whenMissing
+        and not slot.noRotation -- "Rotation: Off" in the Priority list
 end
 
 -- "On next swing" abilities (Heroic Strike, Cleave, Maul, Raptor Strike...): casting them

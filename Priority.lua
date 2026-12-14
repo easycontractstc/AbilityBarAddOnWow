@@ -91,10 +91,22 @@ function ns:CreatePriorityList(parent, x, y, width)
             ns:SwapSlots(i, i - 1)
         end)
 
+        -- Per ability: take part in the Rotation button or not (e.g. leave out Victory Rush).
+        row.rotation = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.rotation:SetSize(104, 20)
+        row.rotation:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.rotation:SetScript("OnClick", function()
+            local slot = ns.slots and ns.slots[i]
+            if not slot then return end
+            slot.noRotation = not slot.noRotation or nil
+            list:Refresh()
+            ns:ApplyLayout() -- rebuild the Rotation button's macro
+        end)
+
         -- Per ability: invisible until usable (reactive abilities like Overpower, Revenge).
         row.popIn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.popIn:SetSize(100, 20)
-        row.popIn:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.popIn:SetSize(96, 20)
+        row.popIn:SetPoint("RIGHT", row.rotation, "LEFT", -4, 0)
         row.popIn:SetScript("OnClick", function()
             local slot = ns.slots and ns.slots[i]
             if not slot then return end
@@ -104,7 +116,7 @@ function ns:CreatePriorityList(parent, x, y, width)
 
         -- Per ability: only glow while your debuff from it is missing on the target (Rend...).
         row.missing = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.missing:SetSize(150, 20)
+        row.missing:SetSize(140, 20)
         row.missing:SetPoint("RIGHT", row.popIn, "LEFT", -4, 0)
         row.missing:SetScript("OnClick", function()
             local slot = ns.slots and ns.slots[i]
@@ -135,6 +147,8 @@ function ns:CreatePriorityList(parent, x, y, width)
                 row.missing:SetText("Only if missing: " .. ((slot and slot.whenMissing) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.popIn:SetEnabled(slot ~= nil)
                 row.popIn:SetText("Pop-in: " .. ((slot and slot.popIn) and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.rotation:SetEnabled(slot ~= nil)
+                row.rotation:SetText("Rotation: " .. ((slot and not slot.noRotation) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.up:SetEnabled(i > 1)
                 row.down:SetEnabled(i < count)
                 row:Show()
