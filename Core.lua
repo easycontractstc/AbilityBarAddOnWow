@@ -38,7 +38,7 @@ ns.defaults = {
         plateButtons = false, -- second set of abilities on enemy nameplates (target + use)
         plateCount = 3, -- how many nameplate abilities
         plateButtonSize = 24,
-        plateSide = "OVER", -- OVER the nameplate (needed for clicks), or BOTTOM, TOP, LEFT, RIGHT
+        plateSide = "RIGHT", -- beside the target's nameplate health bar: RIGHT, LEFT, TOP, BOTTOM
         plateOffset = 0, -- distance from the nameplate (negative = closer / overlapping)
         tooltips = false, -- ability tooltips while locked (always shown while unlocked)
         powerBar = true, -- thin rage/energy/mana bar above the buttons
@@ -175,12 +175,11 @@ function ns:ADDON_LOADED(loadedName)
     ApplyDefaults(AbilityBarAddOnWowDB, self.defaults)
     self.db = AbilityBarAddOnWowDB
 
-    -- Nameplate abilities only work while the buttons sit over the nameplate (they rely on
-    -- the nameplate's own mouseover), so move existing setups there once.
-    if not self.db.plateOverUpdated then
-        self.db.plateOverUpdated = true
-        self.db.layout.plateSide = "OVER"
-        self.db.layout.plateOffset = 0
+    -- The "Over the nameplate" position was removed (it only existed for a targeting
+    -- approach the game refused); setups using it go beside the nameplate instead.
+    if self.db.layout.plateSide == "OVER" then
+        self.db.layout.plateSide = "RIGHT"
+        self.db.layout.plateOffset = 4
     end
 
     -- The power bar's first default (5) was too thin for the number added later.

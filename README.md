@@ -38,12 +38,18 @@ or unusable. They turn red when the target is out of range and blue when you lac
 mana, rage or energy. The enemy cast bar is orange when the cast can be interrupted and grey when it can't.
 
 **Nameplate abilities (optional).** A second, separate set of abilities (for a warrior,
-say Charge and Intercept, or macros) shown under every enemy's nameplate. Clicking one
-targets that enemy and uses the ability on it, so you can switch targets mid-fight with one
-click; your main bar stays where it is. Turn it on in the settings window (or
-`/abb plates on`), unlock the bar, and drag abilities onto the second row of **+** slots
-that appears under the enemy bar. Nameplates the game hides from add-ons (some dungeons,
-PvP) don't get buttons.
+say Charge, Intercept or interrupt macros) shown beside your target's nameplate; your main
+bar stays where it is. To switch target: click an enemy's nameplate (normal WoW
+targeting), then click the ability beside it. Spells and macros run unchanged on your
+target. Turn it on in the settings window (or `/abb plates on`), unlock the bar, and drag
+abilities onto the second row of **+** slots that appears under the enemy bar. Nameplates
+the game hides from add-ons (some dungeons, PvP) don't get buttons.
+
+Why not one click: on Forever's engine an add-on can't switch your target to a nameplate's
+enemy (tested every route: macros with nameplate units, `TargetUnit` from a secure button,
+mouseover tricks). Only your own click on a nameplate targets it. During combat the buttons
+beside other nameplates are invisible but can't be removed, so clicking that empty spot
+uses the ability on your current target.
 
 Forever runs on the modern (Midnight) engine, which hides enemy health and cooldown numbers
 from add-ons during combat. The add-on passes them straight to the game's own bars and
@@ -68,7 +74,7 @@ cooldown timers, which can still display them.
 | `/abb power on\|off` / `powertext on\|off` / `powerheight <2-24>` | Rage/energy/mana bar above the buttons (game's own bar texture), with the amount inside it |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
-| `/abb plates on\|off` | Nameplate abilities (second set, on every enemy nameplate) |
+| `/abb plates on\|off` | Nameplate abilities (second set, beside your target's nameplate) |
 | `/abb platecount <1-6>` / `platesize <14-48>` | How many nameplate abilities, and their size |
 | `/abb plateside below\|above\|left\|right` | Which side of the nameplate its buttons sit on |
 | `/abb plateoffset <-40-60>` | Distance between the nameplate and its buttons |
@@ -105,7 +111,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
 | `Stance.lua` | Current stance/form icon beside the main buttons |
-| `PlateButtons.lua` | Nameplate abilities: target-and-use buttons on every enemy nameplate |
+| `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
 | `Options.lua` | Settings window and its entry in Settings → AddOns |
 | `Minimap.lua` | Minimap button and the minimap add-on menu entry |

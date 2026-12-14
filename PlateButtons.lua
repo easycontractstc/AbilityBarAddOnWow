@@ -1,26 +1,24 @@
 -- AbilityBarAddOnWow: PlateButtons
--- A second, separate set of abilities (e.g. Charge, Intercept, macros) shown under EVERY
--- enemy nameplate. Clicking one targets that enemy and uses the ability on it, so you can
--- switch targets mid-fight with one click. Your main bar is unaffected.
+-- A second, separate set of abilities (e.g. Charge, Intercept, interrupt macros) shown
+-- beside your TARGET's nameplate. Switching target is two clicks in one spot: click an
+-- enemy's nameplate (normal WoW targeting), then click an ability beside it. Your main bar
+-- is unaffected.
 --
--- How this works with WoW's combat rules:
---   * Blizzard draws each nameplate with a "unit frame", and keeps that frame's "unit"
---     attribute set to the enemy it currently shows (nameplate1, nameplate7...). The frames
---     are reused for different enemies, and not in a fixed order.
---   * Each unit frame gets a small group of our secure buttons (created out of combat). The
---     buttons are its children, so they follow it wherever the game moves it.
---   * Tested in game: this engine won't let an add-on target a nameplate's enemy by name or
---     unit (macros refuse "nameplate3", "[@nameplate3]" fails, a "unit" attribute doesn't
---     set mouseover, and TargetUnit("nameplate3") from a secure button is refused).
---   * What does work for everyone is mouseover: hovering Blizzard's own nameplate makes
---     that enemy the mouseover unit. So the buttons ignore mouse hover (they only take
---     clicks), and sit over the nameplate: your mouse "hovers through" them onto it.
---   * A click runs "/target [@mouseover,harm,nodead]" + your spell or macro, unchanged.
---     A secure script (allowed in combat) checks first that mouseover is a living enemy;
---     if not (e.g. the buttons don't overlap the nameplate), the click does nothing rather
---     than hit your current target.
---   * During combat buttons can't be shown or hidden, so on anything that isn't a living
---     enemy they're made fully see-through instead (allowed in combat).
+-- Why two clicks: tested in game, this engine won't let an add-on switch your target to a
+-- nameplate's enemy by any means (macros refuse "nameplate3", "[@nameplate3]" fails, a
+-- "unit" attribute doesn't set mouseover, TargetUnit("nameplate3") from a secure button is
+-- refused, hovering through a button doesn't set mouseover, click pass-through is a
+-- protected function). Only the player's own click on a nameplate targets it.
+--
+-- How it works with WoW's combat rules:
+--   * Blizzard draws each nameplate with a "unit frame", reused for different enemies.
+--     Each unit frame gets a small group of our secure buttons (created out of combat).
+--     The buttons are its children, so they follow it wherever the game moves it.
+--   * The buttons run your spell or macro unchanged, on your current target. A secure
+--     check (allowed in combat) cancels the click if you have no living enemy targeted.
+--   * Groups can't be shown or hidden during combat, so the add-on makes every group except
+--     your target's fully see-through instead (allowed in combat). Clicking the invisible
+--     spot beside another nameplate would still use the ability on your current target.
 --   * Unit frames the game creates mid-fight get buttons when combat ends.
 --   * Nameplates the game hides from add-ons (some dungeons, PvP) get no buttons.
 
@@ -34,37 +32,26 @@ local groups = {} -- [nameplate unit frame] = group of buttons
 local allButtons = {} -- every nameplate button (for clicks and display updates)
 local setupRow -- + slots under the enemy bar while unlocked, to choose the abilities
 
--- Runs (securely) right before each click: only go ahead if the nameplate shows a living
--- enemy AND the mouse is hovering one (through the button), then target it + use the ability.
+-- Runs (securely) right before each click: only go ahead if a living enemy is targeted.
 local PRE_CLICK = [=[
-    local group = self:GetParent()
-    local unitFrame = group and group:GetParent()
-    local unit = unitFrame and unitFrame:GetAttribute("unit")
-    if not unit or not PlayerCanAttack(unit) or UnitIsDead(unit) then
+    if not SecureCmdOptionParse("[@target,harm,nodead] ok") then
         return false
     end
-    self:SetAttribute("unit", unit) -- for the debug message only
-    if not SecureCmdOptionParse("[@mouseover,harm,nodead] ok") then
-        return false
-    end
-    self:SetAttribute("macrotext", "/target [@mouseover,harm,nodead]\n" .. (self:GetAttribute("ab-action") or ""))
 ]=]
 
 -- With /abb debug on: what a nameplate click saw, to track down problems.
 local function DebugClick(self)
     if not ns.db.debug then return end
-    local unit = self:GetAttribute("unit")
+    local unit = self:GetParent():GetParent().unit
     local ok, text = pcall(function()
-        local switched = unit and UnitIsUnit("target", unit)
-        return ("Nameplate click: nameplate shows %s = %s, mouseover = %s, target now = %s -> %s"):format(
-            tostring(unit), tostring(unit and UnitName(unit)), tostring(UnitName("mouseover")), tostring(UnitName("target")),
-            switched and "|cff00ff00TARGET SWITCHED to the clicked enemy|r" or "|cffff4040target NOT switched|r")
+        return ("Nameplate click: beside %s = %s, your target = %s (same enemy: %s)"):format(
+            tostring(unit), tostring(unit and UnitName(unit)), tostring(UnitName("target")),
+            tostring(unit and UnitIsUnit(unit, "target")))
     end)
     ns.Debug(ok and text or "Nameplate click: (names hidden by the game)")
 end
 
--- What the ability part of the macro says. It runs right after "/target mouseover", so
--- spells and your own macros work unchanged on the clicked enemy.
+-- The button's macro: your spell or macro, unchanged. It acts on your current target.
 local function ActionText(slot)
     if slot.kind == "spell" then
         return "/cast " .. slot.name
@@ -94,10 +81,11 @@ local function UnitFrameOf(plate)
     end
 end
 
--- The enemy a group's nameplate shows right now (nil if none / not attackable / dead).
+-- The enemy a group's nameplate shows, if it's your living, attackable target (else nil).
 local function GroupEnemy(group)
     local unit = group:GetParent().unit
-    if unit and UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit) then
+    if unit and UnitExists(unit) and UnitIsUnit(unit, "target")
+        and UnitCanAttack("player", unit) and not UnitIsDead(unit) then
         return unit
     end
 end
@@ -115,7 +103,7 @@ end
 local function OnEnter(self)
     if not ns.db.layout.tooltips then return end
     ns:ShowSlotTooltip(self, self.slot)
-    GameTooltip:AddLine("Click: target this enemy and use it.", 0.5, 0.8, 1)
+    GameTooltip:AddLine("Click: use it on your target.", 0.5, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -149,7 +137,7 @@ function ns:UpdatePlateCooldowns()
     end
 end
 
--- See-through unless the nameplate shows a living enemy; range/usability per enemy.
+-- See-through unless the nameplate shows your living enemy target; range/usability for it.
 local function UpdateGroupDisplay(group)
     local enemy = GroupEnemy(group)
     group:SetAlpha(enemy and 1 or 0)
@@ -178,14 +166,6 @@ local function CreateGroup(unitFrame)
         btn:SetScript("OnLeave", OnLeave)
         btn:SetScript("PostClick", DebugClick)
         SecureHandlerWrapScript(btn, "OnClick", group, PRE_CLICK)
-        -- Take clicks but let hover pass through to the nameplate underneath, so the game
-        -- makes that enemy the mouseover unit.
-        if btn.SetMouseMotionEnabled then
-            btn:SetMouseMotionEnabled(false)
-        end
-        if btn.SetMouseClickEnabled then
-            btn:SetMouseClickEnabled(true)
-        end
         btn:Hide()
         group.buttons[i] = btn
         allButtons[#allButtons + 1] = btn
@@ -221,22 +201,19 @@ local function ApplyGroup(group)
             filled[#filled + 1] = i
         end
     end
+    -- Placed relative to the nameplate's health bar (the nameplate frame itself is much
+    -- wider than the visible bar).
     local plate, offset, side = group:GetParent(), layout.plateOffset, layout.plateSide
+    local bar = plate.HealthBarsContainer or plate.healthBar or plate
     group:ClearAllPoints()
-    if side == "OVER" then
-        -- On top of the nameplate's health bar, the part the game uses for mouseover
-        -- (needed for clicks to work); distance moves it down. The nameplate frame itself is
-        -- much wider than the bar, so centering on it would miss the bar.
-        local bar = plate.HealthBarsContainer or plate.healthBar or plate
-        group:SetPoint("CENTER", bar, "CENTER", 0, -offset)
-    elseif side == "TOP" then
-        group:SetPoint("BOTTOM", plate, "TOP", 0, offset)
+    if side == "TOP" then
+        group:SetPoint("BOTTOM", bar, "TOP", 0, offset)
     elseif side == "LEFT" then
-        group:SetPoint("RIGHT", plate, "LEFT", -offset, 0)
+        group:SetPoint("RIGHT", bar, "LEFT", -offset, 0)
     elseif side == "RIGHT" then
-        group:SetPoint("LEFT", plate, "RIGHT", offset, 0)
+        group:SetPoint("LEFT", bar, "RIGHT", offset, 0)
     else -- BOTTOM
-        group:SetPoint("TOP", plate, "BOTTOM", 0, -offset)
+        group:SetPoint("TOP", bar, "BOTTOM", 0, -offset)
     end
     group:SetSize(#filled * size + (#filled - 1) * GAP, size)
 
@@ -246,7 +223,7 @@ local function ApplyGroup(group)
             local slot = ns.plateSlots[index]
             btn.slot = slot
             btn.slotIndex = index
-            btn:SetAttribute("ab-action", ActionText(slot))
+            btn:SetAttribute("macrotext", ActionText(slot))
             btn:ClearAllPoints()
             btn:SetSize(size, size)
             if side == "LEFT" then
@@ -258,7 +235,7 @@ local function ApplyGroup(group)
             btn:Show()
         else
             btn.slot = nil
-            btn:SetAttribute("ab-action", nil)
+            btn:SetAttribute("macrotext", nil)
             btn:Hide()
         end
     end
@@ -331,7 +308,7 @@ function ns:PlateStatus()
         local slot = ns.plateSlots and ns.plateSlots[i]
         if slot then
             ns.Print(("  %d: %s %s -> %s"):format(i, slot.kind, slot.name or tostring(slot.id),
-                (("/target [@mouseover,harm,nodead] | " .. ActionText(slot)):gsub("\n", " | "))))
+                (ActionText(slot):gsub("\n", " | "))))
         end
     end
     local plates = (C_NamePlate and C_NamePlate.GetNamePlates) and #C_NamePlate.GetNamePlates() or 0
@@ -401,7 +378,7 @@ local function CreateSetupRow()
     setupRow:SetSize(1, 1)
     setupRow.label = setupRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     setupRow.label:SetPoint("BOTTOMLEFT", setupRow, "TOPLEFT", 0, 3)
-    setupRow.label:SetText("Nameplate abilities (click on an enemy's nameplate to target + use):")
+    setupRow.label:SetText("Nameplate abilities (shown beside your target's nameplate):")
     setupRow.buttons = {}
 
     for i = 1, MAX_PLATE do
@@ -421,7 +398,7 @@ local function CreateSetupRow()
             ns:PickupSlot(slot)
         end)
         btn:SetScript("OnEnter", function(self)
-            ns:ShowSlotTooltip(self, self.slot, "Drag a spell, macro or item here. It will show on every enemy nameplate.")
+            ns:ShowSlotTooltip(self, self.slot, "Drag a spell, macro or item here. It will show beside your target's nameplate.")
             if self.slot then
                 GameTooltip:AddLine("Drag off to remove.", 0.5, 0.8, 1)
             end
@@ -481,12 +458,20 @@ function ns:CreatePlateButtons()
             if arg then OnPlateAdded(arg) end
         elseif event == "NAME_PLATE_CREATED" then
             ns:RefreshPlateGroups()
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            -- Show the buttons beside the new target's nameplate right away.
+            for _, group in pairs(groups) do
+                if group:IsVisible() then
+                    UpdateGroupDisplay(group)
+                end
+            end
+            ns:UpdatePlateCooldowns()
         else
             ns:UpdatePlateCooldowns() -- cooldown events
         end
     end)
     for _, event in ipairs({
-        "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_CREATED",
+        "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_CREATED", "PLAYER_TARGET_CHANGED",
         "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "BAG_UPDATE_COOLDOWN",
     }) do
         ns.C.TryRegisterEvent(events, event)

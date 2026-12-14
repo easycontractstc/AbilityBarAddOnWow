@@ -7,8 +7,7 @@ local Print = function(...) ns.Print(...) end
 
 local SIDES = { top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT",
     above = "TOP", below = "BOTTOM" }
-local PLATE_SIDES = { over = "OVER", top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT",
-    above = "TOP", below = "BOTTOM" }
+local PLATE_SIDES = SIDES
 
 -- Number settings: command -> layout key, min, max, and how the value is shown/stored.
 local NUMBERS = {
@@ -27,7 +26,7 @@ local NUMBERS = {
 
 -- On/off settings: command -> layout key and label.
 local TOGGLES = {
-    plates = { key = "plateButtons", label = "Abilities on enemy nameplates" },
+    plates = { key = "plateButtons", label = "Abilities beside your target's nameplate" },
     tooltips = { key = "tooltips", label = "Ability tooltips while locked" },
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
@@ -100,10 +99,10 @@ local function Help()
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
     Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
         layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
-    Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))
+    Print(("  /abb plates on|off  [%s]  second set beside your target's nameplate"):format(layout.plateButtons and "on" or "off"))
     Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
         ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
-    Print(("  /abb plateside over|below|above|left|right  [%s]"):format(layout.plateSide:lower()))
+    Print(("  /abb plateside right|left|below|above  [%s]"):format(layout.plateSide:lower()))
     Print("  /abb platestatus  - what the nameplate abilities see (for troubleshooting)")
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
@@ -168,13 +167,13 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
     elseif cmd == "plateside" then
         local side = PLATE_SIDES[arg]
         if not side then
-            return Print("Usage: /abb plateside over|below|above|left|right")
+            return Print("Usage: /abb plateside right|left|below|above")
         end
         layout.plateSide = side
         if not ns:ApplyLayout() then
             Print("This will apply when combat ends.")
         end
-        local where = (side == "OVER" and "over") or (side == "TOP" and "above") or (side == "BOTTOM" and "below")
+        local where = (side == "TOP" and "above") or (side == "BOTTOM" and "below")
             or ("to the " .. arg .. " of")
         Print("Nameplate abilities now sit " .. where .. " the nameplate.")
     elseif cmd == "platestatus" then

@@ -204,17 +204,15 @@ local function CreateWindow()
 
     left.y = left.y - 6
     Header(left, "Nameplate abilities")
-    Toggle(left, "Abilities on enemy nameplates", "plateButtons")
-    Hint(left, "A second set (e.g. Charge, Intercept) under every enemy's nameplate. Clicking one targets that enemy and uses it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
+    Toggle(left, "Abilities beside your target's nameplate", "plateButtons")
+    Hint(left, "A second set (e.g. Charge, Intercept, interrupts). To switch target: click an enemy's nameplate, then the ability beside it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
     Header(left, "Position on the nameplate")
     Choice(left, "plateSide", {
-        { text = "Over", value = "OVER" },
+        { text = "Right", value = "RIGHT" },
+        { text = "Left", value = "LEFT" },
         { text = "Below", value = "BOTTOM" },
         { text = "Above", value = "TOP" },
-        { text = "Left", value = "LEFT" },
-        { text = "Right", value = "RIGHT" },
     })
-    Hint(left, "Clicks only work where the buttons overlap the nameplate (they use its mouseover). \"Over\" is safest; with other sides, use a negative distance to overlap it.", 40)
     Slider(left, "How many", "plateCount", 1, 6)
     Slider(left, "Button size", "plateButtonSize", 14, 48)
     Slider(left, "Distance from the nameplate", "plateOffset", -40, 60)
