@@ -49,6 +49,8 @@ ns.defaults = {
         highlightRange = true, -- out of range counts as not ready for the glow
         highlightWaitPower = true, -- glow waits for rage on your top ability (doesn't skip ahead)
         hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
+        nextUp = true, -- large "Next up" icon of the highest-priority ready ability
+        nextUpSize = 48,
     },
     minimap = {
         hide = false,

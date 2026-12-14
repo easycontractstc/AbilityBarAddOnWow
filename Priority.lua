@@ -159,7 +159,34 @@ local function CreateGlow(parent, button)
     return glow
 end
 
+-- "Next up": a larger copy of an ability's icon, all stacked in one spot above the bar.
+-- Each copy sits in the same gate chain as that ability's glow, so only the copy for the
+-- highest-priority ready ability shows. Display-only: click the glowing button on the bar.
+local nextAnchor -- where the stacked "Next up" icons sit
+
+local function CreateNextIcon(parent)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetAllPoints(nextAnchor)
+
+    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", -2, 2)
+    bg:SetPoint("BOTTOMRIGHT", 2, -2)
+    bg:SetColorTexture(GLOW[1], GLOW[2], GLOW[3], 0.9)
+
+    frame.icon = frame:CreateTexture(nil, "ARTWORK")
+    frame.icon:SetAllPoints()
+    frame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    frame.label = frame:CreateFontString(nil, "OVERLAY")
+    frame.label:SetPoint("BOTTOM", frame, "TOP", 0, 3)
+    frame.label:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    return frame
+end
+
 function ns:CreateHighlights()
+    nextAnchor = CreateFrame("Frame", "AbilityBarNextUp", ns.holder)
+    nextAnchor:SetSize(1, 1)
+
     for k = 1, ns.MAX_BUTTONS do
         local parent = ns.holder
         local gates = {}
@@ -171,10 +198,50 @@ function ns:CreateHighlights()
         end
         local own = CreateFrame("Frame", nil, parent)
         own:SetAllPoints(ns.holder)
-        CreateGlow(own, ns.buttons[k])
+        local glow = CreateGlow(own, ns.buttons[k])
+        local nextIcon = CreateNextIcon(own)
         own:Hide()
-        chains[k] = { gates = gates, own = own }
+        chains[k] = { gates = gates, own = own, glow = glow, nextIcon = nextIcon }
     end
+end
+
+-- Placement of "Next up": above the button row (and its power bar), or below the row when
+-- the buttons hang below the enemy bar. Called by the layout, out of combat.
+function ns:LayoutNextUp(layout)
+    local size = layout.nextUpSize
+    local powerRoom = layout.powerBar and (layout.powerHeight + 2) or 0
+    nextAnchor:ClearAllPoints()
+    nextAnchor:SetSize(size, size)
+    if layout.side == "BOTTOM" then
+        nextAnchor:SetPoint("TOP", ns.holder, "BOTTOM", 0, -6)
+    else
+        nextAnchor:SetPoint("BOTTOM", ns.holder, "TOP", 0, powerRoom + 18) -- room for the name
+    end
+    local font = math.max(9, math.floor(size * 0.22))
+    for _, chain in ipairs(chains) do
+        chain.nextIcon.label:SetFont(STANDARD_TEXT_FONT, font, "OUTLINE")
+        chain.nextIcon.label:ClearAllPoints()
+        if layout.side == "BOTTOM" then
+            chain.nextIcon.label:SetPoint("TOP", chain.nextIcon, "BOTTOM", 0, -3)
+        else
+            chain.nextIcon.label:SetPoint("BOTTOM", chain.nextIcon, "TOP", 0, 3)
+        end
+    end
+end
+
+-- Keeps a "Next up" copy matching its button: icon, name, and a blue tint while it only
+-- waits for rage.
+local function UpdateNextIcon(nextIcon, btn)
+    nextIcon.icon:SetTexture(btn.icon:GetTexture())
+    if btn.onlyShortOnPower then
+        nextIcon.icon:SetVertexColor(0.45, 0.45, 1)
+    else
+        nextIcon.icon:SetVertexColor(1, 1, 1)
+    end
+    local slot = btn.slot
+    local kind, ref = ns.Resolve(slot)
+    local name = (kind == "spell" and ns.C.GetSpellInfo(ref)) or slot.name
+    nextIcon.label:SetText(name or "")
 end
 
 -- "ready", "notready", or "cooldown" (= ready unless the hidden cooldown is running).
@@ -224,7 +291,8 @@ end
 -- Called after every button update (about 10 times a second while the bar is visible).
 function ns:UpdateHighlights()
     local layout = ns.db.layout
-    local enabled = layout.highlight and layout.locked
+    local showGlow = layout.highlight and layout.locked
+    local showNext = layout.nextUp and layout.locked
 
     local states = {}
     for j, btn in ipairs(ns.buttons) do
@@ -233,13 +301,20 @@ function ns:UpdateHighlights()
 
     for k, chain in ipairs(chains) do
         local btn = ns.buttons[k]
-        if not enabled or not btn.slot or not btn:IsShown() then
+        if not (showGlow or showNext) or not btn.slot or not btn:IsShown() then
             chain.own:Hide()
         else
             for j, gate in ipairs(chain.gates) do
                 SetGate(gate, states[j], ns.buttons[j])
             end
             SetOwn(chain.own, states[k], btn)
+            if showGlow then chain.glow:Show() else chain.glow:Hide() end
+            if showNext then
+                UpdateNextIcon(chain.nextIcon, btn)
+                chain.nextIcon:Show()
+            else
+                chain.nextIcon:Hide()
+            end
             chain.own:Show()
         end
     end
