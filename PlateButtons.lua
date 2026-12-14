@@ -97,9 +97,13 @@ local function CreateTargeter()
         if not ns.db.debug then return end
         local unit = self:GetAttribute("unit")
         local ok, text = pcall(function()
-            return ("Targeter clicked (%s, %s): unit %s = %s, target now = %s"):format(
+            -- Compare the units themselves: names don't help when two mobs share a name.
+            local switched = unit and UnitIsUnit("target", unit)
+            return ("Targeter clicked (%s, %s): unit %s = %s, target now = %s -> %s"):format(
                 tostring(mouseButton), down and "press" or "release", tostring(unit),
-                tostring(unit and UnitName(unit)), tostring(UnitName("target")))
+                tostring(unit and UnitName(unit)), tostring(UnitName("target")),
+                switched and "|cff00ff00TARGET SWITCHED to the clicked enemy|r"
+                    or "|cffff4040target NOT switched|r")
         end)
         ns.Debug(ok and text or "Targeter clicked (names hidden by the game)")
     end)
