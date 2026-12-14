@@ -36,6 +36,10 @@ ns.defaults = {
         showOn = "hostile", -- "hostile" or "any" target
         locked = false,
     },
+    minimap = {
+        hide = false,
+        angle = 200, -- degrees around the minimap
+    },
 }
 
 -- Per-character settings: abilities are stored per spec group.
@@ -164,6 +168,7 @@ function ns:ADDON_LOADED(loadedName)
     self:RegisterEvent("PLAYER_REGEN_DISABLED")
     self:RegisterEvent("UPDATE_MACROS")
     self:RegisterEvent("SPELLS_CHANGED")
+    self:RegisterEvent("CVAR_UPDATE")
 
     -- Dual-spec change events differ between clients; register whichever exist.
     self.ACTIVE_TALENT_GROUP_CHANGED = OnSpecChanged
@@ -173,17 +178,19 @@ function ns:ADDON_LOADED(loadedName)
 end
 
 function ns:PLAYER_LOGIN()
+    self:CreateMinimapButton()
+    self:RegisterSettingsCategory()
     self:RefreshSlots()
 
     local hasAbilities = next(self.slots) ~= nil
     if self.db.layout.locked then
-        Print(("v%s loaded. Type /abb for options."):format(self.version))
+        Print(("v%s loaded. Settings: minimap button or /abb."):format(self.version))
     elseif not hasAbilities then
         Print(("v%s loaded. The bar is unlocked in the middle of your screen:"):format(self.version))
         Print("  drag spells, macros or items onto the + slots,")
-        Print("  drag the grey enemy bar to move it, then type /abb lock.")
+        Print("  drag the grey enemy bar to move it, then lock it (minimap button or /abb lock).")
     else
-        Print(("v%s loaded. The bar is unlocked; type /abb lock when it's set up."):format(self.version))
+        Print(("v%s loaded. The bar is unlocked; lock it when it's set up (minimap button or /abb lock)."):format(self.version))
     end
 end
 
@@ -191,6 +198,11 @@ end
 -- re-applies what each button casts (only possible out of combat).
 function ns:UPDATE_MACROS()
     OnSpecChanged()
+end
+
+-- "Cast on key down" decides whether buttons react on mouse-down or mouse-up.
+function ns:CVAR_UPDATE()
+    self:UpdateClickRegistration()
 end
 
 function ns:SPELLS_CHANGED()

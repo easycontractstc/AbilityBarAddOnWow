@@ -58,7 +58,7 @@ local function DoLayout()
         else -- TOP
             btn:SetPoint("BOTTOMLEFT", root, "TOP", -rowWidth / 2 + offset, gap)
         end
-        btn.cdText:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
+        ns:StyleCountdown(btn, size)
 
         -- Empty slots only show while unlocked, so you can drop abilities on them.
         SetShown(btn, i <= count and (btn.slot ~= nil or not layout.locked))
@@ -69,6 +69,7 @@ local function DoLayout()
     ns:UpdateHealth()
     ns:UpdateCast()
     ns:UpdateButtons()
+    ns:RefreshOptions()
 end
 
 function ns:ApplyLayout()

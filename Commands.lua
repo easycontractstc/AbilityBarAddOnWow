@@ -1,5 +1,6 @@
 -- AbilityBarAddOnWow: Commands
--- /abb (or /abilitybar) settings. An options panel comes in a later phase.
+-- /abb (or /abilitybar). With no arguments it opens the settings window.
+-- Also holds the actions shared by the settings window and the minimap button.
 
 local _, ns = ...
 local Print = function(...) ns.Print(...) end
@@ -25,23 +26,6 @@ local function ShowValue(spec)
     return tostring(value)
 end
 
-local function Help()
-    local layout = ns.db.layout
-    Print("Commands (current value in brackets):")
-    Print(("  /abb lock | unlock  [%s]"):format(layout.locked and "locked" or "unlocked"))
-    Print(("  /abb side top|bottom|left|right  [%s]"):format(layout.side:lower()))
-    Print(("  /abb size <16-80>  [%s]"):format(ShowValue(NUMBERS.size)))
-    Print(("  /abb spacing <0-40>  [%s]"):format(ShowValue(NUMBERS.spacing)))
-    Print(("  /abb buttons <1-%d>  [%s]"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.buttons)))
-    Print(("  /abb fade <0-100>  [%s]  opacity of buttons on cooldown"):format(ShowValue(NUMBERS.fade)))
-    Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
-    Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
-    Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
-    Print("  /abb reset  - default size and position (keeps abilities)")
-    Print("  /abb clear  - remove all abilities for this spec")
-    Print("  /abb version | debug")
-end
-
 local function NeedsOutOfCombat()
     if InCombatLockdown() then
         Print("That can't be changed during combat. Try again after the fight.")
@@ -49,7 +33,9 @@ local function NeedsOutOfCombat()
     end
 end
 
-local function SetLocked(locked)
+-- Shared actions -------------------------------------------------------------
+
+function ns:SetLocked(locked)
     if NeedsOutOfCombat() then return end
     ns.db.layout.locked = locked
     ns:ApplyLayout()
@@ -60,6 +46,45 @@ local function SetLocked(locked)
     end
 end
 
+function ns:ResetLayout()
+    if NeedsOutOfCombat() then return end
+    local locked = ns.db.layout.locked
+    ns.db.layout = ns.DeepCopy(ns.defaults.layout)
+    ns.db.layout.locked = locked
+    ns:ApplyLayout()
+    Print("Size and position reset. Your abilities were kept.")
+end
+
+function ns:ClearAllSlots()
+    if NeedsOutOfCombat() then return end
+    for i = 1, ns.MAX_BUTTONS do
+        if ns.slots[i] then
+            ns:SetSlot(i, nil)
+        end
+    end
+    Print("All abilities removed for this spec.")
+end
+
+-- Chat command ---------------------------------------------------------------
+
+local function Help()
+    local layout = ns.db.layout
+    Print("/abb opens the settings window. Commands (current value in brackets):")
+    Print(("  /abb lock | unlock  [%s]"):format(layout.locked and "locked" or "unlocked"))
+    Print(("  /abb side top|bottom|left|right  [%s]"):format(layout.side:lower()))
+    Print(("  /abb size <16-80>  [%s]"):format(ShowValue(NUMBERS.size)))
+    Print(("  /abb spacing <0-40>  [%s]"):format(ShowValue(NUMBERS.spacing)))
+    Print(("  /abb buttons <1-%d>  [%s]"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.buttons)))
+    Print(("  /abb fade <0-100>  [%s]  opacity of buttons on cooldown"):format(ShowValue(NUMBERS.fade)))
+    Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
+    Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
+    Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
+    Print("  /abb minimap  - show or hide the minimap button")
+    Print("  /abb reset  - default size and position (keeps abilities)")
+    Print("  /abb clear  - remove all abilities for this spec")
+    Print("  /abb version | debug")
+end
+
 SLASH_ABILITYBARADDONWOW1 = "/abb"
 SLASH_ABILITYBARADDONWOW2 = "/abilitybar"
 
@@ -67,10 +92,12 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
     local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     local layout = ns.db.layout
 
-    if cmd == "lock" then
-        SetLocked(true)
+    if cmd == "" then
+        ns:ToggleOptions()
+    elseif cmd == "lock" then
+        ns:SetLocked(true)
     elseif cmd == "unlock" then
-        SetLocked(false)
+        ns:SetLocked(false)
     elseif cmd == "side" then
         local side = SIDES[arg]
         if not side then
@@ -99,21 +126,12 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         layout.showOn = arg
         ns:ApplyLayout()
         Print(arg == "any" and "The bar shows for any target." or "The bar shows for enemies you can attack.")
+    elseif cmd == "minimap" then
+        ns:SetMinimapButtonShown(ns.db.minimap.hide)
     elseif cmd == "reset" then
-        if NeedsOutOfCombat() then return end
-        local locked = layout.locked
-        ns.db.layout = ns.DeepCopy(ns.defaults.layout)
-        ns.db.layout.locked = locked
-        ns:ApplyLayout()
-        Print("Size and position reset. Your abilities were kept.")
+        ns:ResetLayout()
     elseif cmd == "clear" then
-        if NeedsOutOfCombat() then return end
-        for i = 1, ns.MAX_BUTTONS do
-            if ns.slots[i] then
-                ns:SetSlot(i, nil)
-            end
-        end
-        Print("All abilities removed for this spec.")
+        ns:ClearAllSlots()
     elseif cmd == "debug" then
         ns.db.debug = not ns.db.debug
         Print("Debug mode", ns.db.debug and "|cff00ff00on|r" or "|cffff0000off|r")

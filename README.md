@@ -22,20 +22,32 @@ A World of Warcraft add-on for **WoW: Forever** (interface `16001`).
 The add-on shows a compact **enemy bar** (health and cast bar) with your rotation abilities
 attached to it. It appears when you target an enemy, and never touches nameplates.
 
-1. `/abb unlock`: the bar appears in the middle of the screen with empty **+** slots.
-2. Drag spells (spellbook), macros (macro window) or items (bags) onto the slots.
+1. Unlock the bar: right-click the minimap button (or `/abb unlock`). It appears in the
+   middle of the screen with empty **+** slots.
+2. Drag spells (spellbook), macros (macro window) or items (bags) onto the slots. Each
+   ability can be on the bar once; dropping one that's already there moves it.
 3. Drag the grey enemy bar to where you want it.
-4. `/abb lock`. Abilities are saved per character and per spec.
+4. Lock it (right-click the minimap button again, or `/abb lock`). Abilities are saved per
+   character and per spec.
+
+**Settings window:** left-click the minimap button, type `/abb`, or open
+Settings → AddOns → AbilityBar.
 
 Buttons show a cooldown sweep with time remaining and turn see-through while on cooldown
 or unusable. They turn red when the target is out of range and blue when you lack
 mana, rage or energy. The enemy cast bar is orange when the cast can be interrupted and grey when it can't.
 
+Forever runs on the modern (Midnight) engine, which hides enemy health and cooldown numbers
+from add-ons during combat. The add-on passes them straight to the game's own bars and
+cooldown timers, which can still display them.
+
 ## In-game commands
 
 | Command | What it does |
 | --- | --- |
-| `/abb` | List commands with current values |
+| `/abb` | Open the settings window |
+| `/abb help` | List commands with current values |
+| `/abb minimap` | Show or hide the minimap button |
 | `/abb lock` / `unlock` | Finish or start setting up |
 | `/abb side top\|bottom\|left\|right` | Which side of the enemy bar the buttons sit on |
 | `/abb size <16-80>` | Button size |
@@ -77,6 +89,8 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `EnemyBar.lua` | The movable anchor plus the enemy health and cast bars |
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
-| `Commands.lua` | `/abb` settings |
+| `Options.lua` | Settings window and its entry in Settings → AddOns |
+| `Minimap.lua` | Minimap button and the minimap add-on menu entry |
+| `Commands.lua` | `/abb` command and actions shared with the window and minimap button |
 | `.pkgmeta` | BigWigs Packager settings |
 | `.github/workflows/release.yml` | Builds release zips when a `v*` tag is pushed |

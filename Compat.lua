@@ -200,17 +200,35 @@ end
 -- Units --------------------------------------------------------------------
 
 -- Returns name, text, icon, startMS, endMS, notInterruptible.
+-- On the modern engine these may be secret values: display them, don't compare them.
 function C.UnitCastingInfo(unit)
     if not UnitCastingInfo then return end
     local name, text, icon, startMS, endMS, _, _, notInterruptible = UnitCastingInfo(unit)
-    return name, text, icon, startMS, endMS, notInterruptible == true
+    return name, text, icon, startMS, endMS, notInterruptible
 end
 
--- Returns name, text, icon, startMS, endMS, notInterruptible.
+-- Returns name, text, icon, startMS, endMS, notInterruptible (same caveat as above).
 function C.UnitChannelInfo(unit)
     if not UnitChannelInfo then return end
     local name, text, icon, startMS, endMS, _, notInterruptible = UnitChannelInfo(unit)
-    return name, text, icon, startMS, endMS, notInterruptible == true
+    return name, text, icon, startMS, endMS, notInterruptible
+end
+
+-- Modern cooldown API: duration objects the game can display even when the numbers
+-- are hidden from add-ons (during combat on the Midnight engine).
+C.HasDurationAPI = (C_Spell and C_Spell.GetSpellCooldownDuration) and true or false
+
+function C.GetSpellCooldownDuration(spell, ignoreGCD)
+    if C.HasDurationAPI then
+        return C_Spell.GetSpellCooldownDuration(spell, ignoreGCD and true or false)
+    end
+end
+
+-- Charges or uses left as display text ("" when the spell has none). May be secret.
+function C.GetSpellDisplayCount(spell)
+    if C_Spell and C_Spell.GetSpellDisplayCount then
+        return C_Spell.GetSpellDisplayCount(spell)
+    end
 end
 
 -- Specs --------------------------------------------------------------------

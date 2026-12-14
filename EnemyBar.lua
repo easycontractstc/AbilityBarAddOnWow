@@ -48,12 +48,37 @@ local function UnitColor(unit)
 end
 
 -- Health ----------------------------------------------------------------------
+-- On the modern engine enemy health is a "secret value": add-ons may not do math with it,
+-- but can hand it to a status bar or text, which display it. So no arithmetic here.
+
+local percentCurve
+
+-- Enemy health as 0-100 (possibly secret: only pass it to display functions).
+local function HealthPercent(unit)
+    if UnitHealthPercent then
+        if not percentCurve then
+            percentCurve = CurveConstants and CurveConstants.ScaleTo100
+            if not percentCurve and C_CurveUtil and C_CurveUtil.CreateCurve then
+                percentCurve = C_CurveUtil.CreateCurve()
+                percentCurve:AddPoint(0, 0)
+                percentCurve:AddPoint(1, 100)
+            end
+        end
+        if percentCurve then
+            return UnitHealthPercent(unit, true, percentCurve)
+        end
+    end
+    -- Older clients: plain numbers.
+    local current, maximum = UnitHealth(unit), UnitHealthMax(unit)
+    return (maximum and maximum > 0) and (current / maximum * 100) or 0
+end
 
 function ns:UpdateHealth()
     if not health then return end
 
     if not UnitExists(UNIT) then
         -- Only visible like this while unlocked: a placeholder to drag around.
+        health:SetMinMaxValues(0, 1)
         health:SetValue(1)
         health:SetStatusBarColor(0.35, 0.35, 0.35)
         health.name:SetText("AbilityBar - drag to move")
@@ -61,12 +86,15 @@ function ns:UpdateHealth()
         return
     end
 
-    local current, maximum = UnitHealth(UNIT), UnitHealthMax(UNIT)
-    local fraction = (maximum and maximum > 0) and (current / maximum) or 0
-    health:SetValue(fraction)
+    health:SetMinMaxValues(0, UnitHealthMax(UNIT))
+    health:SetValue(UnitHealth(UNIT))
     health:SetStatusBarColor(UnitColor(UNIT))
     health.name:SetText(UnitName(UNIT))
-    health.value:SetText(UnitIsDead(UNIT) and "Dead" or (math.floor(fraction * 100 + 0.5) .. "%"))
+    if UnitIsDead(UNIT) then
+        health.value:SetText("Dead")
+    else
+        health.value:SetFormattedText("%.0f%%", HealthPercent(UNIT))
+    end
 end
 
 -- Cast bar --------------------------------------------------------------------
@@ -92,8 +120,71 @@ function ns:StopCast()
     end
 end
 
+local INTERRUPTIBLE = { 1, 0.7, 0 } -- orange
+local NOT_INTERRUPTIBLE = { 0.6, 0.6, 0.6 } -- grey
+local interruptibleColor, notInterruptibleColor
+
+-- Colors the cast bar by whether it can be interrupted. On the modern engine that flag
+-- may be secret, so the game picks the color for us.
+local function ColorCast(notInterruptible)
+    local texture = cast:GetStatusBarTexture()
+    if texture and texture.SetVertexColorFromBoolean and CreateColor then
+        interruptibleColor = interruptibleColor or CreateColor(INTERRUPTIBLE[1], INTERRUPTIBLE[2], INTERRUPTIBLE[3], 1)
+        notInterruptibleColor = notInterruptibleColor or CreateColor(NOT_INTERRUPTIBLE[1], NOT_INTERRUPTIBLE[2], NOT_INTERRUPTIBLE[3], 1)
+        cast:SetStatusBarColor(1, 1, 1)
+        if not pcall(texture.SetVertexColorFromBoolean, texture, notInterruptible, notInterruptibleColor, interruptibleColor) then
+            -- Flag missing (nil): treat as interruptible. Never compare it ourselves here,
+            -- because it may be secret.
+            texture:SetVertexColor(INTERRUPTIBLE[1], INTERRUPTIBLE[2], INTERRUPTIBLE[3])
+        end
+        return
+    end
+    local color = (notInterruptible == true) and NOT_INTERRUPTIBLE or INTERRUPTIBLE
+    cast:SetStatusBarColor(color[1], color[2], color[3])
+end
+
+-- Modern engine: the game animates the bar from a duration object; we never see the times.
+local function StartCastModern(channel)
+    local name, displayName, icon, notInterruptible, duration, _
+    if channel then
+        name, displayName, icon, _, _, _, notInterruptible = UnitChannelInfo(UNIT)
+        duration = name and UnitChannelDuration(UNIT)
+    else
+        name, displayName, icon, _, _, _, _, notInterruptible = UnitCastingInfo(UNIT)
+        duration = name and UnitCastingDuration(UNIT)
+    end
+    if not name or not duration then
+        return false
+    end
+
+    local direction = Enum and Enum.StatusBarTimerDirection
+    local smoothing = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate
+    if direction and smoothing then
+        cast:SetTimerDuration(duration, smoothing, channel and direction.RemainingTime or direction.ElapsedTime)
+    else
+        cast:SetTimerDuration(duration)
+    end
+    cast.icon:SetTexture(icon)
+    cast.text:SetText(displayName)
+    cast.time:SetText("")
+    ColorCast(notInterruptible)
+    cast.modern = true
+    cast.active = true
+    cast:Show()
+    return true
+end
+
 function ns:StartCast(channel)
     if not cast then return end
+
+    if cast.SetTimerDuration and UnitCastingDuration then
+        if not StartCastModern(channel) then
+            ns:StopCast()
+        end
+        return
+    end
+
+    -- Older clients: plain numbers, animated by CastOnUpdate.
     local name, text, icon, startMS, endMS, notInterruptible
     if channel then
         name, text, icon, startMS, endMS, notInterruptible = C.UnitChannelInfo(UNIT)
@@ -105,16 +196,13 @@ function ns:StartCast(channel)
     end
 
     cast.channel = channel
+    cast.modern = false
     cast.startTime = startMS / 1000
     cast.endTime = endMS / 1000
     cast:SetMinMaxValues(0, math.max(cast.endTime - cast.startTime, 0.01))
     cast.icon:SetTexture(icon)
     cast.text:SetText(name or text)
-    if notInterruptible then
-        cast:SetStatusBarColor(0.6, 0.6, 0.6) -- can't be interrupted
-    else
-        cast:SetStatusBarColor(1, 0.7, 0) -- interruptible
-    end
+    ColorCast(notInterruptible)
     cast.active = true
     cast:Show()
 end
@@ -132,8 +220,25 @@ function ns:UpdateCast()
     ns:StopCast()
 end
 
-local function CastOnUpdate(self)
+local CAST_CHECK = 0.2
+local castCheck = 0
+
+local function CastOnUpdate(self, elapsed)
     if not self.active then return end
+
+    if self.modern then
+        -- The game animates the bar. Just make sure it goes away if the cast ended
+        -- without an event reaching us (for example the target left view).
+        castCheck = castCheck + elapsed
+        if castCheck >= CAST_CHECK then
+            castCheck = 0
+            if not UnitCastingInfo(UNIT) and not UnitChannelInfo(UNIT) then
+                ns:StopCast()
+            end
+        end
+        return
+    end
+
     local now = GetTime()
     if now >= self.endTime then
         return ns:StopCast()

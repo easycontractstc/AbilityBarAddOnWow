@@ -2,27 +2,21 @@
 -- Clickable ability buttons. Each one holds a spell, a macro or an item.
 --
 -- What a button casts can only be changed out of combat (WoW's rule for clickable
--- buttons). Everything you see on it (cooldown, timer, tint, fading) updates anytime.
+-- buttons). Everything you see on it (cooldown, tint, fading, counts) updates anytime.
+--
+-- On the modern engine cooldown numbers are hidden from add-ons during combat. The game
+-- hands us "duration objects" instead, which the cooldown sweep and its countdown
+-- numbers can display, and which can drive fading without us seeing the numbers.
 
 local _, ns = ...
 local C = ns.C
 
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
-local GCD_MAX = 1.5 -- cooldowns this short are the global cooldown: no timer, no fading
+local MIN_COUNTDOWN_MS = 1600 -- no countdown numbers for the global cooldown
+local GCD_MAX = 1.5
 local TICK = 0.1
 
 ns.buttons = {}
-
-local function FormatTime(seconds)
-    if seconds >= 3600 then
-        return ("%dh"):format(math.ceil(seconds / 3600))
-    elseif seconds >= 60 then
-        return ("%dm"):format(math.ceil(seconds / 60))
-    elseif seconds >= 10 then
-        return ("%d"):format(math.ceil(seconds))
-    end
-    return ("%.1f"):format(seconds)
-end
 
 -- What a slot points at right now: kind ("spell"/"item"/nil), reference, icon.
 -- Macros resolve to the spell or item they would use (their #showtooltip).
@@ -69,7 +63,71 @@ function ns:ApplySlotAttributes(btn, slot)
     end
 end
 
--- Visual update -------------------------------------------------------------
+-- Mouse clicks: modern secure buttons act on mouse-down when "cast on key down" is on
+-- (the default) and on mouse-up otherwise. Registering the wrong one means clicks
+-- silently do nothing, so follow the setting. Out of combat only.
+function ns:UpdateClickRegistration()
+    ns:RunOutOfCombat("clicks", function()
+        local keyDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown")
+        local mode = keyDown and "AnyDown" or "AnyUp"
+        for _, btn in ipairs(ns.buttons) do
+            btn:RegisterForClicks(mode)
+        end
+    end)
+end
+
+-- Cooldowns (on cooldown events and slot changes) -----------------------------
+
+local function ClearCooldown(btn)
+    btn.cooldown:Clear()
+    btn.fadeDuration = nil
+    btn.cdStart, btn.cdDuration = nil, nil
+end
+
+function ns:UpdateCooldown(btn)
+    local slot = btn.slot
+    if not slot then
+        return ClearCooldown(btn)
+    end
+
+    local kind, ref = Resolve(slot)
+    if kind == "spell" and C.HasDurationAPI then
+        local full = C.GetSpellCooldownDuration(ref, false) -- includes the global cooldown: sweep
+        local real = C.GetSpellCooldownDuration(ref, true) -- without it: drives fading
+        if full then
+            btn.cooldown:SetCooldownFromDurationObject(full)
+        else
+            btn.cooldown:Clear()
+        end
+        btn.fadeDuration = real
+        btn.cdStart, btn.cdDuration = nil, nil
+        return
+    end
+
+    -- Items, and spells on older clients: plain numbers.
+    local start, duration, enabled
+    if kind == "spell" then
+        start, duration, enabled = C.GetSpellCooldown(ref)
+    elseif kind == "item" then
+        start, duration, enabled = C.GetItemCooldown(ref)
+    end
+    btn.fadeDuration = nil
+    if start and duration and duration > 0 and enabled then
+        btn.cooldown:SetCooldown(start, duration)
+        btn.cdStart, btn.cdDuration = start, duration
+    else
+        btn.cooldown:Clear()
+        btn.cdStart, btn.cdDuration = nil, nil
+    end
+end
+
+function ns:UpdateCooldowns()
+    for _, btn in ipairs(ns.buttons) do
+        ns:UpdateCooldown(btn)
+    end
+end
+
+-- Everything else (every 0.1 s while the bar is visible) ----------------------
 
 function ns:UpdateButton(btn)
     local slot = btn.slot
@@ -78,12 +136,7 @@ function ns:UpdateButton(btn)
     if not slot then
         btn.icon:SetTexture(nil)
         btn.empty:SetShown(not layout.locked)
-        btn.cdText:SetText("")
         btn.count:SetText("")
-        if btn.cdDuration then
-            btn.cooldown:SetCooldown(0, 0)
-            btn.cdStart, btn.cdDuration = nil, nil
-        end
         btn:SetAlpha(1)
         return
     end
@@ -92,47 +145,32 @@ function ns:UpdateButton(btn)
     local kind, ref, icon = Resolve(slot)
     btn.icon:SetTexture(icon)
 
-    local start, duration, enabled, usable, noPower, inRange, count
+    local usable, noPower, inRange = true, false, nil
     if kind == "spell" then
-        start, duration, enabled = C.GetSpellCooldown(ref)
         usable, noPower = C.IsSpellUsable(ref)
         if UnitExists("target") then
             inRange = C.IsSpellInRange(ref, "target")
         end
-        local charges, maxCharges = C.GetSpellCharges(ref)
-        if maxCharges and maxCharges > 1 then
-            count = charges
+        if C.HasDurationAPI then
+            btn.count:SetText(C.GetSpellDisplayCount(ref)) -- may be secret; the text shows it
         else
+            local charges, maxCharges = C.GetSpellCharges(ref)
             local casts = C.GetSpellCastCount(ref)
-            if casts and casts > 0 then
-                count = casts
+            if maxCharges and maxCharges > 1 then
+                btn.count:SetText(charges)
+            elseif casts and casts > 0 then
+                btn.count:SetText(casts)
+            else
+                btn.count:SetText("")
             end
         end
     elseif kind == "item" then
-        start, duration, enabled = C.GetItemCooldown(ref)
         usable, noPower = C.IsItemUsable(ref)
         local owned = C.GetItemCount(ref)
-        if owned and owned ~= 1 then
-            count = owned
-        end
+        btn.count:SetText((owned and owned ~= 1) and owned or "")
     else
-        usable = true
+        btn.count:SetText("")
     end
-
-    -- Cooldown sweep: only restart it when the cooldown actually changes.
-    if start and duration and duration > 0 and enabled then
-        if btn.cdStart ~= start or btn.cdDuration ~= duration then
-            btn.cooldown:SetCooldown(start, duration)
-            btn.cdStart, btn.cdDuration = start, duration
-        end
-    elseif btn.cdDuration then
-        btn.cooldown:SetCooldown(0, 0)
-        btn.cdStart, btn.cdDuration = nil, nil
-    end
-
-    local remaining = btn.cdDuration and (btn.cdStart + btn.cdDuration - GetTime()) or 0
-    local onCooldown = btn.cdDuration ~= nil and btn.cdDuration > GCD_MAX and remaining > 0
-    btn.cdText:SetText(onCooldown and FormatTime(remaining) or "")
 
     -- Tint: red = target out of range, blue = not enough mana/rage/energy, grey = unusable.
     if inRange == false then
@@ -146,9 +184,17 @@ function ns:UpdateButton(btn)
     end
 
     -- See-through while it can't be used, to free up the view.
-    btn:SetAlpha((onCooldown or not usable) and layout.fadeAlpha or 1)
-
-    btn.count:SetText(count and tostring(count) or "")
+    local fade = layout.fadeAlpha
+    if not usable then
+        btn:SetAlpha(fade)
+    elseif btn.fadeDuration then
+        -- IsActive may be secret in combat; the game applies the right alpha for us.
+        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), fade, 1)
+    elseif btn.cdDuration and btn.cdDuration > GCD_MAX and (btn.cdStart + btn.cdDuration) > GetTime() then
+        btn:SetAlpha(fade)
+    else
+        btn:SetAlpha(1)
+    end
 end
 
 function ns:UpdateButtons()
@@ -161,12 +207,23 @@ end
 
 -- Changing slots (out of combat) --------------------------------------------
 
+local function SameContent(a, b)
+    if not a or not b or a.kind ~= b.kind then
+        return false
+    end
+    if a.kind == "macro" then
+        return a.name == b.name
+    end
+    return a.id == b.id
+end
+
 function ns:SetSlot(index, slot)
     ns.slots[index] = slot
     local btn = ns.buttons[index]
     btn.slot = slot
     ns:ApplySlotAttributes(btn, slot)
     ns:ApplyLayout()
+    ns:UpdateCooldown(btn)
     ns:UpdateButton(btn)
 end
 
@@ -181,8 +238,9 @@ function ns:PickupSlot(slot)
     end
 end
 
--- Puts whatever is on the cursor into a slot. The slot's old content goes onto the
--- cursor, like Blizzard's action bars.
+-- Puts whatever is on the cursor into a slot. Each ability can be on the bar once:
+-- dropping one that's already there moves it (the two slots swap). Otherwise the slot's
+-- old content goes onto the cursor, like Blizzard's action bars.
 function ns:DropOnSlot(index)
     local kind, a, b, c = GetCursorInfo()
     if not kind then return end
@@ -214,6 +272,18 @@ function ns:DropOnSlot(index)
 
     local old = ns.slots[index]
     ClearCursor()
+    if SameContent(old, new) then
+        return -- dropped back where it already is
+    end
+
+    for j = 1, ns.MAX_BUTTONS do
+        if j ~= index and SameContent(ns.slots[j], new) then
+            ns:SetSlot(j, old)
+            ns:SetSlot(index, new)
+            return
+        end
+    end
+
     ns:SetSlot(index, new)
     if old then
         ns:PickupSlot(old)
@@ -225,10 +295,10 @@ function ns:RefreshSlots()
     ns.slots = ns:GetSlots()
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
-        btn.cdStart, btn.cdDuration = nil, nil
         ns:ApplySlotAttributes(btn, btn.slot)
     end
     ns:ApplyLayout()
+    ns:UpdateCooldowns()
 end
 
 -- Creation ------------------------------------------------------------------
@@ -299,7 +369,6 @@ end
 local function CreateButton(index)
     local btn = CreateFrame("Button", "AbilityBarButton" .. index, ns.root, "SecureActionButtonTemplate")
     btn:SetID(index)
-    btn:RegisterForClicks("AnyUp")
     btn:RegisterForDrag("LeftButton")
 
     btn.bg = btn:CreateTexture(nil, "BACKGROUND")
@@ -314,20 +383,20 @@ local function CreateButton(index)
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 
+    -- The cooldown sweep shows its own countdown numbers (they work with hidden values).
     btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     btn.cooldown:SetAllPoints()
     if btn.cooldown.SetHideCountdownNumbers then
-        btn.cooldown:SetHideCountdownNumbers(true) -- we draw our own timer
+        btn.cooldown:SetHideCountdownNumbers(false)
+    end
+    if btn.cooldown.SetMinimumCountdownDuration then
+        btn.cooldown:SetMinimumCountdownDuration(MIN_COUNTDOWN_MS)
     end
 
-    -- Text sits on its own layer above the cooldown sweep.
+    -- Count and "+" sit on their own layer above the cooldown sweep.
     local overlay = CreateFrame("Frame", nil, btn)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(btn.cooldown:GetFrameLevel() + 2)
-
-    btn.cdText = overlay:CreateFontString(nil, "OVERLAY")
-    btn.cdText:SetPoint("CENTER")
-    btn.cdText:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
 
     btn.count = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -346,10 +415,19 @@ local function CreateButton(index)
     return btn
 end
 
+-- Sets the size of the cooldown countdown numbers to fit the button.
+function ns:StyleCountdown(btn, size)
+    local text = btn.cooldown.GetCountdownFontString and btn.cooldown:GetCountdownFontString()
+    if text then
+        text:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
+    end
+end
+
 function ns:CreateButtons()
     for i = 1, ns.MAX_BUTTONS do
         ns.buttons[i] = CreateButton(i)
     end
+    ns:UpdateClickRegistration()
 
     -- One ticker for all buttons. It lives on the anchor, so it stops when the bar is hidden.
     local ticker = CreateFrame("Frame", nil, ns.root)
@@ -363,4 +441,22 @@ function ns:CreateButtons()
             end
         end
     end)
+    ticker:SetScript("OnShow", function()
+        if ns.slots then
+            ns:UpdateCooldowns()
+        end
+    end)
+
+    -- Cooldown changes (while hidden, OnShow catches up instead).
+    ticker:SetScript("OnEvent", function(self)
+        if ns.slots and self:IsVisible() then
+            ns:UpdateCooldowns()
+        end
+    end)
+    for _, event in ipairs({
+        "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "ACTIONBAR_UPDATE_COOLDOWN",
+        "BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "MODIFIER_STATE_CHANGED",
+    }) do
+        C.TryRegisterEvent(ticker, event)
+    end
 end
