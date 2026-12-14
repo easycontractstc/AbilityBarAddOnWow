@@ -91,6 +91,18 @@ local function CreateTargeter()
     targeter:SetAttribute("type", "target")
     targeter:SetAttribute("useOnKeyDown", false)
     targeter:Hide()
+
+    -- With /abb debug on: proves whether /click reached the targeter, and what it did.
+    targeter:SetScript("PostClick", function(self, mouseButton, down)
+        if not ns.db.debug then return end
+        local unit = self:GetAttribute("unit")
+        local ok, text = pcall(function()
+            return ("Targeter clicked (%s, %s): unit %s = %s, target now = %s"):format(
+                tostring(mouseButton), down and "press" or "release", tostring(unit),
+                tostring(unit and UnitName(unit)), tostring(UnitName("target")))
+        end)
+        ns.Debug(ok and text or "Targeter clicked (names hidden by the game)")
+    end)
 end
 
 local function UnitFrameOf(plate)
