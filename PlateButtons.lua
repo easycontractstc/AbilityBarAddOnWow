@@ -27,8 +27,20 @@ local groups = {} -- [nameplate unit frame] = group of buttons
 local allButtons = {} -- every nameplate button (for clicks and display updates)
 local setupRow -- + slots under the enemy bar while unlocked, to choose the abilities
 
--- Runs (securely) right before each click: aim the macro at the unit this nameplate shows.
--- The stored action text has "<U>" wherever the unit goes; it's filled in here.
+-- Macros on this engine don't accept nameplate unit names (nameplate3...), so the
+-- buttons work through "mouseover" instead: a frame with a "unit" attribute makes that
+-- unit the mouseover unit while the mouse is over it, like raid frames do.
+--
+-- Runs (securely) when the mouse enters a button: point it at the enemy its nameplate
+-- shows right now.
+local ON_ENTER = [=[
+    local group = self:GetParent()
+    local unitFrame = group and group:GetParent()
+    self:SetAttribute("unit", unitFrame and unitFrame:GetAttribute("unit"))
+]=]
+
+-- Runs (securely) right before each click: re-check the enemy, then target it and use the
+-- ability on it via @mouseover. The stored action text has "<U>" where the unit goes.
 local PRE_CLICK = [=[
     local group = self:GetParent()
     local unitFrame = group and group:GetParent()
@@ -36,9 +48,21 @@ local PRE_CLICK = [=[
     if not unit or not PlayerCanAttack(unit) or UnitIsDead(unit) then
         return false
     end
-    local action = (gsub(self:GetAttribute("ab-action") or "", "<U>", unit))
-    self:SetAttribute("macrotext", "/target [@" .. unit .. "]\n" .. action)
+    self:SetAttribute("unit", unit)
+    local action = (gsub(self:GetAttribute("ab-action") or "", "<U>", "mouseover"))
+    self:SetAttribute("macrotext", "/target [@mouseover,harm,nodead]\n" .. action)
 ]=]
+
+-- With /abb debug on: what a nameplate click saw, to track down problems.
+local function DebugClick(self)
+    if not ns.db.debug then return end
+    local unit = self:GetAttribute("unit")
+    local ok, text = pcall(function()
+        return ("Nameplate click: button unit %s = %s, mouseover = %s, target now = %s"):format(
+            tostring(unit), tostring(unit and UnitName(unit)), tostring(UnitName("mouseover")), tostring(UnitName("target")))
+    end)
+    ns.Debug(ok and text or "Nameplate click: (names hidden by the game)")
+end
 
 -- Aims one macro line at the clicked enemy: every /cast or /use option gets "@<U>"
 -- added, unless it already names a unit ("@..." or "target=..."). Other lines are kept.
@@ -184,6 +208,8 @@ local function CreateGroup(unitFrame)
         btn:SetAttribute("type", "macro")
         btn:SetScript("OnEnter", OnEnter)
         btn:SetScript("OnLeave", OnLeave)
+        btn:SetScript("PostClick", DebugClick)
+        SecureHandlerWrapScript(btn, "OnEnter", group, ON_ENTER)
         SecureHandlerWrapScript(btn, "OnClick", group, PRE_CLICK)
         btn:Hide()
         group.buttons[i] = btn
@@ -324,7 +350,7 @@ function ns:PlateStatus()
         local slot = ns.plateSlots and ns.plateSlots[i]
         if slot then
             ns.Print(("  %d: %s %s -> %s"):format(i, slot.kind, slot.name or tostring(slot.id),
-                ("/target [@<enemy>] | " .. ActionText(slot)):gsub("<U>", "<enemy>"):gsub("\n", " | ")))
+                ("/target [@mouseover,harm,nodead] | " .. ActionText(slot)):gsub("<U>", "mouseover"):gsub("\n", " | ")))
         end
     end
     local plates = (C_NamePlate and C_NamePlate.GetNamePlates) and #C_NamePlate.GetNamePlates() or 0
