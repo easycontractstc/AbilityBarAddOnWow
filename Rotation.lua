@@ -7,8 +7,9 @@
 --   * WoW won't let an add-on change what a button casts during combat. So the button's
 --     macro lists your priority abilities in order, one "/cast" line each, and the GAME
 --     decides at click time: lines that can't be cast (cooldown, not enough rage, not
---     usable, out of range) fail, and the first one that can is cast. A last line clears
---     the red "not ready" error text the skipped lines produce.
+--     usable, out of range) fail, and the first one that can is cast. The skipped lines
+--     can show red "not ready" error text (clearing it would need a /run line, which makes
+--     WoW ask "Allow custom scripts?").
 --   * The face shows the ability that click would cast, using the same trick as the glow:
 --     one copy of each ability's icon, stacked, each inside a chain of frames whose
 --     opacity the game sets from the hidden cooldown state. Only the first castable one
@@ -44,7 +45,8 @@ local function MacroText()
         end
     end
     if #lines == 0 then return nil end
-    lines[#lines + 1] = "/run if UIErrorsFrame then UIErrorsFrame:Clear() end"
+    -- No "/run" line to clear the red "not ready" errors: on this engine any /run in a
+    -- macro makes WoW ask "Allow custom scripts?", so the errors are left alone.
     return table.concat(lines, "\n")
 end
 
