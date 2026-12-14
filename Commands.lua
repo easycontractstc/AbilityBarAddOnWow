@@ -7,6 +7,8 @@ local Print = function(...) ns.Print(...) end
 
 local SIDES = { top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT",
     above = "TOP", below = "BOTTOM" }
+local PLATE_SIDES = { over = "OVER", top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT",
+    above = "TOP", below = "BOTTOM" }
 
 -- Number settings: command -> layout key, min, max, and how the value is shown/stored.
 local NUMBERS = {
@@ -99,7 +101,7 @@ local function Help()
     Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))
     Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
         ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
-    Print(("  /abb plateside below|above|left|right  [%s]"):format(layout.plateSide:lower()))
+    Print(("  /abb plateside over|below|above|left|right  [%s]"):format(layout.plateSide:lower()))
     Print("  /abb platestatus  - what the nameplate abilities see (for troubleshooting)")
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
@@ -162,15 +164,17 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         ns:ApplyLayout()
         Print(arg == "any" and "The bar shows for any target." or "The bar shows for enemies you can attack.")
     elseif cmd == "plateside" then
-        local side = SIDES[arg]
+        local side = PLATE_SIDES[arg]
         if not side then
-            return Print("Usage: /abb plateside below|above|left|right")
+            return Print("Usage: /abb plateside over|below|above|left|right")
         end
         layout.plateSide = side
         if not ns:ApplyLayout() then
             Print("This will apply when combat ends.")
         end
-        Print("Nameplate abilities now sit " .. ((side == "TOP" and "above") or (side == "BOTTOM" and "below") or ("to the " .. arg .. " of")) .. " the nameplate.")
+        local where = (side == "OVER" and "over") or (side == "TOP" and "above") or (side == "BOTTOM" and "below")
+            or ("to the " .. arg .. " of")
+        Print("Nameplate abilities now sit " .. where .. " the nameplate.")
     elseif cmd == "platestatus" then
         ns:PlateStatus()
     elseif cmd == "minimap" then

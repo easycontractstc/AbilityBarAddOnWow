@@ -9,15 +9,16 @@
 --     are reused for different enemies, and not in a fixed order.
 --   * Each unit frame gets a small group of our secure buttons (created out of combat). The
 --     buttons are its children, so they follow it wherever the game moves it.
---   * Macros on this engine refuse nameplate unit names ("/target nameplate3" is ignored,
---     "[@nameplate3]" makes the line fail) and a "unit" attribute doesn't set mouseover.
---     But the secure button's built-in "target" action calls TargetUnit(unit) directly.
---   * So there's one hidden secure "targeter" button. When you click a nameplate ability,
---     a secure script (allowed in combat) first points the targeter at the enemy that
---     nameplate shows right now. The ability button then runs:
---         /click AbilityBarPlateTargeter   (targets that enemy)
---         <your spell or macro, unchanged> (runs on the new target)
---     Clicks on anything that isn't a living enemy are cancelled.
+--   * Tested in game: this engine won't let an add-on target a nameplate's enemy by name or
+--     unit (macros refuse "nameplate3", "[@nameplate3]" fails, a "unit" attribute doesn't
+--     set mouseover, and TargetUnit("nameplate3") from a secure button is refused).
+--   * What does work for everyone is mouseover: hovering Blizzard's own nameplate makes
+--     that enemy the mouseover unit. So the buttons ignore mouse hover (they only take
+--     clicks), and sit over the nameplate: your mouse "hovers through" them onto it.
+--   * A click runs "/target [@mouseover,harm,nodead]" + your spell or macro, unchanged.
+--     A secure script (allowed in combat) checks first that mouseover is a living enemy;
+--     if not (e.g. the buttons don't overlap the nameplate), the click does nothing rather
+--     than hit your current target.
 --   * During combat buttons can't be shown or hidden, so on anything that isn't a living
 --     enemy they're made fully see-through instead (allowed in combat).
 --   * Unit frames the game creates mid-fight get buttons when combat ends.
@@ -32,12 +33,9 @@ local TICK = 0.2
 local groups = {} -- [nameplate unit frame] = group of buttons
 local allButtons = {} -- every nameplate button (for clicks and display updates)
 local setupRow -- + slots under the enemy bar while unlocked, to choose the abilities
-local targeter -- hidden secure button whose built-in action is "target this unit"
 
-local TARGETER_NAME = "AbilityBarPlateTargeter"
-
--- Runs (securely) right before each click: re-check the enemy, point the targeter at it,
--- then run "/click targeter" + the ability.
+-- Runs (securely) right before each click: only go ahead if the nameplate shows a living
+-- enemy AND the mouse is hovering one (through the button), then target it + use the ability.
 local PRE_CLICK = [=[
     local group = self:GetParent()
     local unitFrame = group and group:GetParent()
@@ -46,9 +44,10 @@ local PRE_CLICK = [=[
         return false
     end
     self:SetAttribute("unit", unit) -- for the debug message only
-    local targeter = self:GetFrameRef("targeter")
-    targeter:SetAttribute("unit", unit)
-    self:SetAttribute("macrotext", "/click ]=] .. TARGETER_NAME .. [=[\n" .. (self:GetAttribute("ab-action") or ""))
+    if not SecureCmdOptionParse("[@mouseover,harm,nodead] ok") then
+        return false
+    end
+    self:SetAttribute("macrotext", "/target [@mouseover,harm,nodead]\n" .. (self:GetAttribute("ab-action") or ""))
 ]=]
 
 -- With /abb debug on: what a nameplate click saw, to track down problems.
@@ -56,14 +55,16 @@ local function DebugClick(self)
     if not ns.db.debug then return end
     local unit = self:GetAttribute("unit")
     local ok, text = pcall(function()
-        return ("Nameplate click: button unit %s = %s, targeter unit %s, target now = %s"):format(
-            tostring(unit), tostring(unit and UnitName(unit)), tostring(targeter:GetAttribute("unit")), tostring(UnitName("target")))
+        local switched = unit and UnitIsUnit("target", unit)
+        return ("Nameplate click: nameplate shows %s = %s, mouseover = %s, target now = %s -> %s"):format(
+            tostring(unit), tostring(unit and UnitName(unit)), tostring(UnitName("mouseover")), tostring(UnitName("target")),
+            switched and "|cff00ff00TARGET SWITCHED to the clicked enemy|r" or "|cffff4040target NOT switched|r")
     end)
     ns.Debug(ok and text or "Nameplate click: (names hidden by the game)")
 end
 
--- What the ability part of the macro says. It runs right after the targeter switched your
--- target, so spells and your own macros work unchanged on the clicked enemy.
+-- What the ability part of the macro says. It runs right after "/target mouseover", so
+-- spells and your own macros work unchanged on the clicked enemy.
 local function ActionText(slot)
     if slot.kind == "spell" then
         return "/cast " .. slot.name
@@ -84,30 +85,6 @@ local function ActionText(slot)
     return ""
 end
 
--- The hidden "target this unit" button. Its action runs on release, because /click
--- sends a release (otherwise "cast on key down" would make it ignore /click).
-local function CreateTargeter()
-    targeter = CreateFrame("Button", TARGETER_NAME, nil, "SecureActionButtonTemplate")
-    targeter:SetAttribute("type", "target")
-    targeter:SetAttribute("useOnKeyDown", false)
-    targeter:Hide()
-
-    -- With /abb debug on: proves whether /click reached the targeter, and what it did.
-    targeter:SetScript("PostClick", function(self, mouseButton, down)
-        if not ns.db.debug then return end
-        local unit = self:GetAttribute("unit")
-        local ok, text = pcall(function()
-            -- Compare the units themselves: names don't help when two mobs share a name.
-            local switched = unit and UnitIsUnit("target", unit)
-            return ("Targeter clicked (%s, %s): unit %s = %s, target now = %s -> %s"):format(
-                tostring(mouseButton), down and "press" or "release", tostring(unit),
-                tostring(unit and UnitName(unit)), tostring(UnitName("target")),
-                switched and "|cff00ff00TARGET SWITCHED to the clicked enemy|r"
-                    or "|cffff4040target NOT switched|r")
-        end)
-        ns.Debug(ok and text or "Targeter clicked (names hidden by the game)")
-    end)
-end
 
 local function UnitFrameOf(plate)
     if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
@@ -200,8 +177,15 @@ local function CreateGroup(unitFrame)
         btn:SetScript("OnEnter", OnEnter)
         btn:SetScript("OnLeave", OnLeave)
         btn:SetScript("PostClick", DebugClick)
-        SecureHandlerSetFrameRef(btn, "targeter", targeter)
         SecureHandlerWrapScript(btn, "OnClick", group, PRE_CLICK)
+        -- Take clicks but let hover pass through to the nameplate underneath, so the game
+        -- makes that enemy the mouseover unit.
+        if btn.SetMouseMotionEnabled then
+            btn:SetMouseMotionEnabled(false)
+        end
+        if btn.SetMouseClickEnabled then
+            btn:SetMouseClickEnabled(true)
+        end
         btn:Hide()
         group.buttons[i] = btn
         allButtons[#allButtons + 1] = btn
@@ -239,7 +223,10 @@ local function ApplyGroup(group)
     end
     local plate, offset, side = group:GetParent(), layout.plateOffset, layout.plateSide
     group:ClearAllPoints()
-    if side == "TOP" then
+    if side == "OVER" then
+        -- On top of the nameplate (needed for clicks to work); distance moves it down.
+        group:SetPoint("CENTER", plate, "CENTER", 0, -offset)
+    elseif side == "TOP" then
         group:SetPoint("BOTTOM", plate, "TOP", 0, offset)
     elseif side == "LEFT" then
         group:SetPoint("RIGHT", plate, "LEFT", -offset, 0)
@@ -341,7 +328,7 @@ function ns:PlateStatus()
         local slot = ns.plateSlots and ns.plateSlots[i]
         if slot then
             ns.Print(("  %d: %s %s -> %s"):format(i, slot.kind, slot.name or tostring(slot.id),
-                (("/click " .. TARGETER_NAME .. " | " .. ActionText(slot)):gsub("\n", " | "))))
+                (("/target [@mouseover,harm,nodead] | " .. ActionText(slot)):gsub("\n", " | "))))
         end
     end
     local plates = (C_NamePlate and C_NamePlate.GetNamePlates) and #C_NamePlate.GetNamePlates() or 0
@@ -467,7 +454,6 @@ end
 -- Startup ---------------------------------------------------------------------------
 
 function ns:CreatePlateButtons()
-    CreateTargeter()
     CreateSetupRow()
 
     local events = CreateFrame("Frame")
