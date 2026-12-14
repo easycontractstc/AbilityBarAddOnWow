@@ -31,6 +31,7 @@ local TOGGLES = {
     tooltips = { key = "tooltips", label = "Ability tooltips while locked" },
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
+    stance = { key = "stanceIcon", label = "Stance icon beside the buttons" },
 }
 
 local function ShowValue(spec)
@@ -95,7 +96,8 @@ local function Help()
     Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
-    Print(("  /abb tooltips on|off  [%s]"):format(layout.tooltips and "on" or "off"))
+    Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
+        layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
     Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
         layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
     Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))

@@ -66,6 +66,7 @@ cooldown timers, which can still display them.
 | `/abb scale <50-200>` | Overall scale |
 | `/abb show hostile\|any` | Show for attackable enemies only, or any target |
 | `/abb power on\|off` / `powertext on\|off` / `powerheight <2-24>` | Rage/energy/mana bar above the buttons (game's own bar texture), with the amount inside it |
+| `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, on every enemy nameplate) |
 | `/abb platecount <1-6>` / `platesize <14-48>` | How many nameplate abilities, and their size |
@@ -103,6 +104,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `EnemyBar.lua` | The movable anchor plus the enemy health and cast bars |
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
+| `Stance.lua` | Current stance/form icon beside the main buttons |
 | `PlateButtons.lua` | Nameplate abilities: target-and-use buttons on every enemy nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
 | `Options.lua` | Settings window and its entry in Settings → AddOns |

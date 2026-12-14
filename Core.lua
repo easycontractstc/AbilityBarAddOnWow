@@ -44,6 +44,7 @@ ns.defaults = {
         powerBar = true, -- thin rage/energy/mana bar above the buttons
         powerHeight = 12, -- 8 or more fits the number
         powerText = true, -- current amount written inside the power bar
+        stanceIcon = true, -- current stance/form icon at the left end of the buttons
     },
     minimap = {
         hide = false,
@@ -198,6 +199,7 @@ function ns:ADDON_LOADED(loadedName)
     self:CreateEnemyBar()
     self:CreateButtons()
     self:CreatePowerBar()
+    self:CreateStanceIcon()
     self:CreatePlateButtons()
 
     self:RegisterEvent("PLAYER_LOGIN")
