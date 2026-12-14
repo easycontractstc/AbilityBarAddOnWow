@@ -47,6 +47,8 @@ ns.defaults = {
         stanceIcon = true, -- current stance/form icon at the left end of the buttons
         highlight = true, -- gold glow on the highest-priority ready ability
         highlightRange = true, -- out of range counts as not ready for the glow
+        highlightWaitPower = true, -- glow waits for rage on your top ability (doesn't skip ahead)
+        hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
     },
     minimap = {
         hide = false,

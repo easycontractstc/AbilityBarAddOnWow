@@ -225,9 +225,11 @@ function ns:UpdateButton(btn)
         btn.count:SetText("")
     end
 
-    -- Remembered for the priority glow (Priority.lua).
+    -- Remembered for the priority glow (Priority.lua). "Usable but short on power" is kept
+    -- apart, so the glow can wait for rage instead of skipping to a cheaper ability.
     btn.resolvedKind = kind
     btn.usableNow = usable and not noPower
+    btn.onlyShortOnPower = (not usable) and noPower and true or false
     btn.inRange = inRange
 
     -- Tint: red = out of range, blue = not enough mana/rage/energy, grey = unusable.
@@ -241,17 +243,19 @@ function ns:UpdateButton(btn)
         btn.icon:SetVertexColor(1, 1, 1)
     end
 
-    -- See-through while it can't be used, to free up the view.
+    -- See-through while it can't be used, to free up the view. On cooldown it can instead
+    -- disappear completely ("Hide abilities while on cooldown"); the slot stays in place,
+    -- because buttons can't move during combat.
     local fade = layout.fadeAlpha
-    if not usable then
-        btn:SetAlpha(fade)
-    elseif btn.fadeDuration then
+    local readyAlpha = usable and 1 or fade
+    local cooldownAlpha = layout.hideOnCooldown and 0 or fade
+    if btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us.
-        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), fade, 1)
+        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), cooldownAlpha, readyAlpha)
     elseif btn.cdDuration and btn.cdDuration > GCD_MAX and (btn.cdStart + btn.cdDuration) > GetTime() then
-        btn:SetAlpha(fade)
+        btn:SetAlpha(cooldownAlpha)
     else
-        btn:SetAlpha(1)
+        btn:SetAlpha(readyAlpha)
     end
 end
 

@@ -36,7 +36,10 @@ Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Namepla
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities
 (top = most important; the order is also the left-to-right order on the bar). During a
 fight the highest-priority ability that's ready (off cooldown, affordable, usable, in range)
-gets a gold glow, so you always know what to click next. The glow works even though the
+gets a gold glow, so you always know what to click next. Being short on rage doesn't skip
+it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide over or swap
+in during combat (WoW freezes clickable buttons), so an ability on cooldown leaves its slot
+in place; "Hide abilities while on cooldown" makes it invisible meanwhile. The glow works even though the
 game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
 opacity the game sets from the hidden cooldown state.
 
@@ -80,6 +83,8 @@ cooldown timers, which can still display them.
 | `/abb show hostile\|any` | Show for attackable enemies only, or any target |
 | `/abb power on\|off` / `powertext on\|off` / `powerheight <2-24>` | Rage/energy/mana bar above the buttons (game's own bar texture), with the amount inside it |
 | `/abb glow on\|off` / `glowrange on\|off` | Gold glow on the highest-priority ready ability (order set in the Priority tab) |
+| `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
+| `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, beside your target's nameplate) |

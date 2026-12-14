@@ -11,9 +11,10 @@
 --   A gate is fully visible when its ability is NOT ready; the own gate when this ability
 --   IS ready. The glow therefore shows only for the first ready ability in your order,
 --   without the add-on ever seeing the hidden values.
---   "Ready" = off cooldown (the global cooldown is ignored), affordable and usable (so
---   reactive abilities like Overpower count only when the game allows them), and, if the
---   setting is on, in range of your target.
+--   "Ready" = off cooldown (the global cooldown is ignored) and usable (so reactive
+--   abilities like Overpower count only when the game allows them), and, if those settings
+--   are on, in range of your target. Being short on rage doesn't count as "not ready" by
+--   default: the glow waits on your top ability instead of skipping to a cheaper one.
 
 local _, ns = ...
 
@@ -181,7 +182,9 @@ local function SlotState(btn, layout)
     if not btn.slot or not btn:IsShown() or not btn.resolvedKind then
         return "notready"
     end
-    if not btn.usableNow then
+    -- Short on rage/energy/mana only: with "wait for power" on, it still counts, so the
+    -- glow stays on it rather than jumping to a cheaper, lower-priority ability.
+    if not btn.usableNow and not (layout.highlightWaitPower and btn.onlyShortOnPower) then
         return "notready"
     end
     if layout.highlightRange and btn.inRange == false then

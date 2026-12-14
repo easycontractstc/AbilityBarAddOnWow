@@ -237,6 +237,7 @@ local function BuildAppearance(page)
     Slider(left, "Space between buttons", "spacing", 0, 40)
     Slider(left, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
     Slider(left, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
+    Toggle(left, "Hide abilities while on cooldown", "hideOnCooldown")
     Toggle(left, "Ability tooltips while locked", "tooltips")
     Toggle(left, "Stance icon beside the buttons", "stanceIcon")
 
@@ -264,7 +265,8 @@ local function BuildPriority(page)
     Header(right, "Next-ability glow")
     Toggle(right, "Glow on the highest-priority ready ability", "highlight")
     Toggle(right, "Out of range counts as not ready", "highlightRange")
-    Hint(right, "During a fight, the first ability in your list that is off cooldown, affordable and usable gets a gold glow. Reactive abilities like Overpower or Execute count only when the game allows them.\n\nMoving an ability in this list also moves it on the bar. Order can't change during combat.", 110)
+    Toggle(right, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+    Hint(right, "During a fight, the first ability in your list that is off cooldown and usable gets a gold glow. Reactive abilities like Overpower or Execute count only when the game allows them. With \"Wait for rage\" on, the glow stays on your top ability while you build rage.\n\nMoving an ability in this list also moves it on the bar. Order can't change during combat, and buttons can't slide over when one goes on cooldown (WoW freezes them in combat).", 150)
     return math.min(left.y, right.y)
 end
 
