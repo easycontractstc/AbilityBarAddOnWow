@@ -4,15 +4,17 @@
 -- switch targets mid-fight with one click. Your main bar is unaffected.
 --
 -- How this works with WoW's combat rules:
---   * Each nameplate frame gets its own small group of secure buttons, created out of
---     combat. Buttons are children of the nameplate, so they follow it and hide with it.
---   * Each button runs a macro: "/target nameplateN" + your ability. N is the unit name of
---     that nameplate. Out of combat the add-on refreshes this whenever a nameplate changes
---     mob, so it's always right.
---   * During combat the add-on can't change buttons, so it relies on nameplate frame N
---     keeping unit "nameplateN". If it ever sees that break, it says so once in chat.
---   * Whether a group shows is decided by the game ("is nameplateN a living enemy?"),
---     which keeps working in combat.
+--   * Blizzard draws each nameplate with a "unit frame", and keeps that frame's "unit"
+--     attribute set to the enemy it currently shows (nameplate1, nameplate7...). The frames
+--     are reused for different enemies, and not in a fixed order.
+--   * Each unit frame gets a small group of our secure buttons (created out of combat). The
+--     buttons are its children, so they follow it wherever the game moves it.
+--   * When you click, a secure script (allowed in combat) runs first: it reads the unit the
+--     frame shows right now and sets the button's macro to "/target <that unit>" + your
+--     ability. Clicks on anything that isn't a living enemy are cancelled.
+--   * During combat buttons can't be shown or hidden, so on anything that isn't a living
+--     enemy they're made fully see-through instead (allowed in combat).
+--   * Unit frames the game creates mid-fight get buttons when combat ends.
 --   * Nameplates the game hides from add-ons (some dungeons, PvP) get no buttons.
 
 local _, ns = ...
@@ -21,20 +23,30 @@ local MAX_PLATE = 6
 local GAP = 2
 local TICK = 0.2
 
-local groups = {} -- [nameplate frame] = group of buttons
+local groups = {} -- [nameplate unit frame] = group of buttons
 local allButtons = {} -- every nameplate button (for clicks and display updates)
 local setupRow -- + slots under the enemy bar while unlocked, to choose the abilities
-local warnedMismatch = false
 
--- Macro text for a slot on a given nameplate unit: target it, then use the ability.
-local function MacroText(slot, token)
-    local lines = { "/target " .. token }
+-- Runs (securely) right before each click: aim the macro at the unit this nameplate shows.
+local PRE_CLICK = [=[
+    local group = self:GetParent()
+    local unitFrame = group and group:GetParent()
+    local unit = unitFrame and unitFrame:GetAttribute("unit")
+    if not unit or not PlayerCanAttack(unit) or UnitIsDead(unit) then
+        return false
+    end
+    self:SetAttribute("macrotext", "/target " .. unit .. "\n" .. (self:GetAttribute("ab-action") or ""))
+]=]
+
+-- What the ability part of the macro says (the "/target ..." line is added at click time).
+local function ActionText(slot)
     if slot.kind == "spell" then
-        lines[2] = "/cast " .. slot.name
+        return "/cast " .. slot.name
     elseif slot.kind == "item" then
-        lines[2] = "/use item:" .. slot.id
+        return "/use item:" .. slot.id
     elseif slot.kind == "macro" then
         local _, _, body = GetMacroInfo(slot.name)
+        local lines = {}
         if body then
             for line in body:gmatch("[^\r\n]+") do
                 if not line:match("^%s*#") then -- skip #showtooltip and similar
@@ -42,21 +54,33 @@ local function MacroText(slot, token)
                 end
             end
         end
+        return table.concat(lines, "\n")
     end
-    return table.concat(lines, "\n")
+    return ""
 end
 
--- The unit name a nameplate frame uses: "NamePlate7" -> "nameplate7".
-local function TokenForPlate(plate, group)
-    if group and group.token then return group.token end
-    if plate.unitToken then return plate.unitToken end
-    local name = plate.GetName and plate:GetName()
-    local n = name and name:match("^NamePlate(%d+)$")
-    return n and ("nameplate" .. n) or plate.namePlateUnitToken
+local function UnitFrameOf(plate)
+    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+    local unitFrame = plate.UnitFrame
+    if unitFrame and not (unitFrame.IsForbidden and unitFrame:IsForbidden()) then
+        return unitFrame
+    end
 end
 
-local function IsUsablePlate(plate)
-    return plate and not (plate.IsForbidden and plate:IsForbidden())
+-- The enemy a group's nameplate shows right now (nil if none / not attackable / dead).
+local function GroupEnemy(group)
+    local unit = group:GetParent().unit
+    if unit and UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit) then
+        return unit
+    end
+end
+
+local function ChosenCount()
+    local n = 0
+    for i = 1, ns.db.layout.plateCount do
+        if ns.plateSlots and ns.plateSlots[i] then n = n + 1 end
+    end
+    return n
 end
 
 -- Display -------------------------------------------------------------------------
@@ -98,10 +122,23 @@ function ns:UpdatePlateCooldowns()
     end
 end
 
+-- See-through unless the nameplate shows a living enemy; range/usability per enemy.
+local function UpdateGroupDisplay(group)
+    local enemy = GroupEnemy(group)
+    group:SetAlpha(enemy and 1 or 0)
+    if not enemy then return end
+    for _, btn in ipairs(group.buttons) do
+        if btn.slot then
+            btn.unit = enemy -- range is checked against this enemy
+            ns:UpdateButton(btn)
+        end
+    end
+end
+
 -- Groups (created and changed out of combat only) -------------------------------
 
-local function CreateGroup(plate)
-    local group = CreateFrame("Frame", nil, plate, "SecureHandlerStateTemplate")
+local function CreateGroup(unitFrame)
+    local group = CreateFrame("Frame", nil, unitFrame, "SecureHandlerStateTemplate")
     group:SetSize(1, 1)
     group.buttons = {}
     for i = 1, MAX_PLATE do
@@ -109,26 +146,27 @@ local function CreateGroup(plate)
         btn.isPlate = true
         ns:DecorateButton(btn)
         btn:RegisterForClicks(ns:ClickMode())
+        btn:SetAttribute("type", "macro")
         btn:SetScript("OnEnter", OnEnter)
         btn:SetScript("OnLeave", OnLeave)
+        SecureHandlerWrapScript(btn, "OnClick", group, PRE_CLICK)
         btn:Hide()
         group.buttons[i] = btn
         allButtons[#allButtons + 1] = btn
     end
     group:SetScript("OnShow", function(self)
         UpdateGroupCooldowns(self)
+        UpdateGroupDisplay(self)
     end)
-    groups[plate] = group
+    groups[unitFrame] = group
     return group
 end
 
--- Sets up one nameplate's buttons for the unit it shows. Out of combat only.
-local function ApplyGroup(group, token)
+-- Sets up one nameplate's buttons from the chosen abilities and settings. Out of combat.
+local function ApplyGroup(group)
     local layout = ns.db.layout
-    group.token = token
-
-    if not layout.plateButtons or not token then
-        RegisterStateDriver(group, "visibility", "hide")
+    if not layout.plateButtons or ChosenCount() == 0 then
+        group:Hide()
         return
     end
 
@@ -138,7 +176,7 @@ local function ApplyGroup(group, token)
         group:SetScale(UIParent:GetEffectiveScale())
     end
 
-    -- Only filled slots get a button, packed together and centered under the nameplate.
+    -- Only chosen abilities get a button, packed together and centered under the nameplate.
     local size = layout.plateButtonSize
     local filled = {}
     for i = 1, layout.plateCount do
@@ -146,10 +184,9 @@ local function ApplyGroup(group, token)
             filled[#filled + 1] = i
         end
     end
-    local width = math.max(1, #filled * size + math.max(#filled - 1, 0) * GAP)
     group:ClearAllPoints()
     group:SetPoint("TOP", group:GetParent(), "BOTTOM", 0, -layout.plateOffset)
-    group:SetSize(width, size)
+    group:SetSize(#filled * size + (#filled - 1) * GAP, size)
 
     for n, btn in ipairs(group.buttons) do
         local index = filled[n]
@@ -157,9 +194,7 @@ local function ApplyGroup(group, token)
             local slot = ns.plateSlots[index]
             btn.slot = slot
             btn.slotIndex = index
-            btn.unit = token -- range is checked against this enemy
-            btn:SetAttribute("type", "macro")
-            btn:SetAttribute("macrotext", MacroText(slot, token))
+            btn:SetAttribute("ab-action", ActionText(slot))
             btn:ClearAllPoints()
             btn:SetSize(size, size)
             btn:SetPoint("LEFT", group, "LEFT", (n - 1) * (size + GAP), 0)
@@ -167,13 +202,14 @@ local function ApplyGroup(group, token)
             btn:Show()
         else
             btn.slot = nil
-            btn:SetAttribute("type", nil)
+            btn:SetAttribute("ab-action", nil)
             btn:Hide()
         end
     end
 
-    -- Shown only while that nameplate is a living enemy you can attack.
-    RegisterStateDriver(group, "visibility", ("[@%s,harm,nodead] show; hide"):format(token))
+    group:Show()
+    UpdateGroupCooldowns(group)
+    UpdateGroupDisplay(group)
 end
 
 -- Brings every nameplate's buttons up to date. Out of combat only.
@@ -181,15 +217,15 @@ local function RefreshAll()
     if not ns.plateSlots then return end -- not logged in yet
     if C_NamePlate and C_NamePlate.GetNamePlates then
         for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-            if IsUsablePlate(plate) and not groups[plate] then
-                CreateGroup(plate)
+            local unitFrame = UnitFrameOf(plate)
+            if unitFrame and not groups[unitFrame] then
+                CreateGroup(unitFrame)
             end
         end
     end
-    for plate, group in pairs(groups) do
-        ApplyGroup(group, TokenForPlate(plate, group))
+    for _, group in pairs(groups) do
+        ApplyGroup(group)
     end
-    ns:UpdatePlateCooldowns()
 end
 
 function ns:RefreshPlateGroups()
@@ -204,34 +240,22 @@ end
 
 local function OnPlateAdded(token)
     if not ns.plateSlots then return end -- not logged in yet
-    local plate = C_NamePlate.GetNamePlateForUnit(token)
-    if not IsUsablePlate(plate) then return end
-    local group = groups[plate]
+    local unitFrame = UnitFrameOf(C_NamePlate.GetNamePlateForUnit(token))
+    if not unitFrame then return end
 
-    if InCombatLockdown() then
-        if not group then
-            ns:RefreshPlateGroups() -- new nameplate: gets buttons after combat
-        elseif group.token ~= token then
-            if not warnedMismatch then
-                warnedMismatch = true
-                ns.Print("A nameplate changed enemies in a way nameplate buttons can't follow during combat; they may target the wrong enemy until combat ends. Please report this.")
-            end
-            ns:RefreshPlateGroups()
-        end
+    local group = groups[unitFrame]
+    if group then
+        UpdateGroupDisplay(group) -- works in combat: just the see-through state
         return
     end
-
-    ApplyGroup(group or CreateGroup(plate), token)
-    UpdateGroupCooldowns(groups[plate])
-end
-
-local function ChosenCount()
-    local n = 0
-    for i = 1, ns.db.layout.plateCount do
-        if ns.plateSlots and ns.plateSlots[i] then n = n + 1 end
+    if InCombatLockdown() then
+        ns:RefreshPlateGroups() -- a new unit frame: gets buttons when combat ends
+        return
     end
-    return n
+    ApplyGroup(CreateGroup(unitFrame))
 end
+
+-- Hints and troubleshooting ---------------------------------------------------------
 
 -- Called when the setting is switched on (and at login), to explain how to choose them.
 function ns:PlateButtonsHint()
@@ -253,26 +277,30 @@ function ns:PlateStatus()
             ns.Print(("  %d: %s %s"):format(i, slot.kind, slot.name or tostring(slot.id)))
         end
     end
-    local plates, forbidden = 0, 0
-    if C_NamePlate and C_NamePlate.GetNamePlates then
-        plates = #C_NamePlate.GetNamePlates()
-        local withForbidden = C_NamePlate.GetNamePlates(true)
-        forbidden = withForbidden and (#withForbidden - plates) or 0
-    end
+    local plates = (C_NamePlate and C_NamePlate.GetNamePlates) and #C_NamePlate.GetNamePlates() or 0
     local made, shown = 0, 0
     for _, group in pairs(groups) do
         made = made + 1
-        if group:IsVisible() then shown = shown + 1 end
+        if group:IsVisible() and group:GetAlpha() > 0 then shown = shown + 1 end
     end
-    ns.Print(("Nameplates on screen: %d (hidden from add-ons: %d). Button groups: %d made, %d showing."):format(plates, forbidden, made, shown))
-    local target = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
-    if target then
-        local group = groups[target]
-        ns.Print(("Target's nameplate: %s, unit %s, buttons %s."):format(target:GetName() or "?", tostring(target.unitToken),
-            group and (group:IsVisible() and "showing" or "made but hidden") or "not made"))
-    else
+    ns.Print(("Nameplates on screen: %d. Button groups: %d made, %d showing."):format(plates, made, shown))
+
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("target")
+    local unitFrame = UnitFrameOf(plate)
+    if not unitFrame then
         ns.Print("Target's nameplate: none found (no target, nameplates off, or hidden from add-ons).")
+        return
     end
+    local group = groups[unitFrame]
+    local state = "not made"
+    if group then
+        if not group:IsShown() then state = "made but hidden"
+        elseif group:GetAlpha() == 0 then state = "see-through (not an attackable, living enemy?)"
+        elseif group:IsVisible() then state = "showing"
+        else state = "made, nameplate hidden" end
+    end
+    ns.Print(("Target's nameplate: unit %s (attribute %s), protected: %s, buttons: %s."):format(
+        tostring(unitFrame.unit), tostring(unitFrame:GetAttribute("unit")), tostring((unitFrame:IsProtected())), state))
 end
 
 -- Choosing the abilities: + slots under the enemy bar while unlocked -------------
@@ -391,16 +419,16 @@ function ns:CreatePlateButtons()
         ns.C.TryRegisterEvent(events, event)
     end
 
-    -- Range, usability and fading for the visible nameplate buttons.
+    -- See-through state, range, usability and fading for the nameplate buttons.
     local elapsed = 0
     events:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
         if elapsed < TICK then return end
         elapsed = 0
         if not ns.db.layout.plateButtons then return end
-        for _, btn in ipairs(allButtons) do
-            if btn.slot and btn:IsVisible() then
-                ns:UpdateButton(btn)
+        for _, group in pairs(groups) do
+            if group:IsVisible() then
+                UpdateGroupDisplay(group)
             end
         end
     end)
