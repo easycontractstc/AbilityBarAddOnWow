@@ -200,23 +200,92 @@ local function DebuffName(slot)
     return (ns.C.GetSpellInfo(ref))
 end
 
--- Is YOUR debuff from this ability on the target? Returns true, false, or nil when the
--- game hides it from add-ons (then it's treated as not there, so the ability still glows).
+-- Asking the game: is YOUR debuff of this name on the target? true / false / nil (hidden).
+-- In combat the game may hide enemy debuffs from add-ons (then this says "missing").
+local function GameSaysOnTarget(name)
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return nil end
+    local ok, found = pcall(function()
+        return C_UnitAuras.GetAuraDataBySpellName("target", name, "HARMFUL|PLAYER") ~= nil
+    end)
+    if ok then return found end
+end
+
+-- Backup that doesn't read the enemy at all: remember your own successful casts of these
+-- debuffs, on which target, and until when (the duration comes from the spell's own
+-- description, e.g. "over 21 sec").
+local tracked = {} -- [debuff name] = { guid = target GUID or nil, expires = time }
+
+local function IsSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value)
+end
+
+-- The target's GUID if the game shows it (nil when hidden).
+local function TargetGUID()
+    local ok, guid = pcall(UnitGUID, "target")
+    if ok and guid and not IsSecret(guid) then
+        return guid
+    end
+end
+
+local function SpellDuration(spellID)
+    local ok, text = pcall(function()
+        return C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spellID)
+    end)
+    if ok and type(text) == "string" and not IsSecret(text) then
+        local seconds = text:match("(%d+%.?%d*) sec")
+        if seconds then return tonumber(seconds) end
+    end
+    return 15 -- unknown: a common debuff length
+end
+
+local function IsWhenMissingName(name)
+    for i = 1, ns.MAX_BUTTONS do
+        local slot = ns.slots and ns.slots[i]
+        if slot and slot.whenMissing and DebuffName(slot) == name then
+            return true
+        end
+    end
+end
+
+-- You successfully cast something: if it's one of the watched debuffs, remember it.
+local function OnPlayerCast(spellID)
+    local ok, name = pcall(function()
+        if IsSecret(spellID) then return nil end
+        return (ns.C.GetSpellInfo(spellID))
+    end)
+    if not ok or not name or not IsWhenMissingName(name) or not UnitExists("target") then return end
+    tracked[name] = { guid = TargetGUID(), expires = GetTime() + SpellDuration(spellID) }
+end
+
+-- From your own casts: true while your debuff should still be on this target.
+local function TrackedOnTarget(name)
+    local entry = tracked[name]
+    if not entry or GetTime() > entry.expires or not UnitExists("target") or UnitIsDead("target") then
+        return false
+    end
+    local guid = TargetGUID()
+    if entry.guid and guid then
+        return entry.guid == guid
+    end
+    return true -- can't tell targets apart right now: assume the same one
+end
+
+-- Is YOUR debuff from this ability on the target? The game's answer when it gives one,
+-- otherwise your own cast record.
 local function TargetHasMyDebuff(slot)
     local name = DebuffName(slot)
-    if not name or not UnitExists("target") or not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then
-        return nil
-    end
-    local ok, found = pcall(function()
-        local aura = C_UnitAuras.GetAuraDataBySpellName("target", name, "HARMFUL|PLAYER")
-        return aura ~= nil
-    end)
-    if not ok then
-        return nil
-    end
-    return found
+    if not name or not UnitExists("target") then return false end
+    return GameSaysOnTarget(name) == true or TrackedOnTarget(name)
 end
 ns.TargetHasMyDebuff = TargetHasMyDebuff
+
+function ns:CreateDebuffTracking()
+    local events = CreateFrame("Frame")
+    events:SetScript("OnEvent", function(_, _, _, _, spellID)
+        OnPlayerCast(spellID)
+    end)
+    ns.C.TryRegisterEvent(events, "UNIT_SPELLCAST_SUCCEEDED", "player")
+end
 
 -- /abb auras: what the add-on sees for abilities set to "Only if missing".
 function ns:AuraStatus()
@@ -226,11 +295,19 @@ function ns:AuraStatus()
         if slot and slot.whenMissing then
             any = true
             local name = DebuffName(slot) or "?"
-            local state = TargetHasMyDebuff(slot)
-            local text = (state == true and "|cff00ff00on your target|r")
-                or (state == false and "|cffffd200missing on your target|r")
-                or (UnitExists("target") and "|cffff6060hidden by the game|r" or "no target")
-            ns.Print(("%d. %s: %s"):format(i, name, text))
+            if not UnitExists("target") then
+                ns.Print(("%d. %s: no target"):format(i, name))
+            else
+                local game = GameSaysOnTarget(name)
+                local gameText = (game == true and "|cff00ff00on target|r")
+                    or (game == false and "|cffffd200not seen|r") or "|cffff6060hidden|r"
+                local entry = tracked[name]
+                local trackText = TrackedOnTarget(name)
+                    and ("|cff00ff00on target, %ds left|r"):format(math.ceil(entry.expires - GetTime()))
+                    or "|cffffd200none|r"
+                ns.Print(("%d. %s: game says %s; your cast record: %s -> %s"):format(i, name, gameText, trackText,
+                    TargetHasMyDebuff(slot) and "|cff00ff00won't glow|r" or "|cffffd200may glow|r"))
+            end
         end
     end
     if not any then
@@ -244,7 +321,7 @@ local function SlotState(btn, layout)
         return "notready"
     end
     -- "Only if missing": your debuff from it is already on the target, so it isn't needed.
-    if btn.slot.whenMissing and TargetHasMyDebuff(btn.slot) == true then
+    if btn.slot.whenMissing and TargetHasMyDebuff(btn.slot) then
         return "notready"
     end
     -- Short on rage/energy/mana only: with "wait for power" on, it still counts, so the
