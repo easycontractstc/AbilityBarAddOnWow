@@ -18,11 +18,13 @@ local NUMBERS = {
     scale = { key = "scale", min = 50, max = 200, percent = true, label = "Overall scale" },
     plateoffset = { key = "plateOffset", min = -40, max = 60, label = "Distance below the nameplate" },
     powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
+    platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
+    platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
 }
 
 -- On/off settings: command -> layout key and label.
 local TOGGLES = {
-    nameplate = { key = "attachToPlate", label = "Buttons under the target's nameplate (experimental)" },
+    plates = { key = "plateButtons", label = "Abilities on enemy nameplates" },
     tooltips = { key = "tooltips", label = "Ability tooltips while locked" },
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
@@ -72,7 +74,8 @@ function ns:ClearAllSlots()
             ns:SetSlot(i, nil)
         end
     end
-    Print("All abilities removed for this spec.")
+    ns:ClearPlateSlots()
+    Print("All abilities removed for this spec (main bar and nameplate abilities).")
 end
 
 -- Chat command ---------------------------------------------------------------
@@ -92,8 +95,9 @@ local function Help()
     Print(("  /abb tooltips on|off  [%s]"):format(layout.tooltips and "on" or "off"))
     Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
         layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
-    Print(("  /abb nameplate on|off  [%s]  experimental: buttons under the target's nameplate"):format(layout.attachToPlate and "on" or "off"))
-    Print(("  /abb plateoffset <-40-60>  [%s]"):format(ShowValue(NUMBERS.plateoffset)))
+    Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))
+    Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
+        ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
     Print("  /abb clear  - remove all abilities for this spec")
@@ -143,8 +147,8 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
             Print("This will apply when combat ends.")
         end
         Print(("%s: %s."):format(toggle.label, arg))
-        if toggle.key == "attachToPlate" then
-            ns:NameplateModeHint()
+        if toggle.key == "plateButtons" then
+            ns:PlateButtonsHint()
         end
     elseif cmd == "show" then
         if arg ~= "hostile" and arg ~= "any" then

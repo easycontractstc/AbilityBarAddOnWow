@@ -35,7 +35,9 @@ ns.defaults = {
         fadeAlpha = 0.35, -- opacity of buttons on cooldown or unusable
         showOn = "hostile", -- "hostile" or "any" target
         locked = false,
-        attachToPlate = false, -- experimental: buttons under the target's nameplate
+        plateButtons = false, -- second set of abilities on enemy nameplates (target + use)
+        plateCount = 3, -- how many nameplate abilities
+        plateButtonSize = 24,
         plateOffset = 0, -- distance below the nameplate (negative = higher)
         tooltips = false, -- ability tooltips while locked (always shown while unlocked)
         powerBar = true, -- thin rage/energy/mana bar above the buttons
@@ -136,11 +138,21 @@ end
 
 -- Abilities for the active spec ---------------------------------------------
 
+local function SpecRecord()
+    local key = ns.C.GetSpecKey()
+    local specs = ns.charDB.specs
+    specs[key] = specs[key] or {}
+    specs[key].slots = specs[key].slots or {} -- main bar
+    specs[key].plateSlots = specs[key].plateSlots or {} -- nameplate abilities
+    return specs[key]
+end
+
 function ns:GetSlots()
-    local key = self.C.GetSpecKey()
-    local specs = self.charDB.specs
-    specs[key] = specs[key] or { slots = {} }
-    return specs[key].slots
+    return SpecRecord().slots
+end
+
+function ns:GetPlateSlots()
+    return SpecRecord().plateSlots
 end
 
 local function OnSpecChanged()
@@ -177,7 +189,7 @@ function ns:ADDON_LOADED(loadedName)
     self:CreateEnemyBar()
     self:CreateButtons()
     self:CreatePowerBar()
-    self:CreateNameplateTracker()
+    self:CreatePlateButtons()
 
     self:RegisterEvent("PLAYER_LOGIN")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")

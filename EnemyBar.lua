@@ -306,9 +306,24 @@ function ns:CreateEnemyBar()
     end)
     ns.root = root
 
-    -- Shown while unlocked, so it's obvious the bar is in setup mode.
-    root.unlockedLabel = root:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    root.unlockedLabel:SetText("|cffff8040UNLOCKED|r - lock it: right-click the minimap button or /abb lock")
+    -- While unlocked, hovering the grey bar explains setup mode (instead of a label in the way).
+    root:SetScript("OnEnter", function(self)
+        if ns.db.layout.locked then return end
+        if GameTooltip_SetDefaultAnchor then
+            GameTooltip_SetDefaultAnchor(GameTooltip, self)
+        else
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        end
+        GameTooltip:SetText("AbilityBar is unlocked")
+        GameTooltip:AddLine("Drag this bar to move it. Drag spells, macros or items onto the + slots.", 1, 1, 1, true)
+        GameTooltip:AddLine("Lock it: right-click the minimap button, or /abb lock.", 0.5, 0.8, 1, true)
+        GameTooltip:Show()
+    end)
+    root:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then
+            GameTooltip:Hide()
+        end
+    end)
 
     health = CreateFrame("StatusBar", nil, root)
     health:SetStatusBarTexture(BAR_TEXTURE)

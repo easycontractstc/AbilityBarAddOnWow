@@ -1,5 +1,7 @@
 -- AbilityBarAddOnWow: Buttons
 -- Clickable ability buttons. Each one holds a spell, a macro or an item.
+-- This file has the main bar plus the shared pieces (look, drag and drop, cooldowns)
+-- that the nameplate buttons (PlateButtons.lua) reuse.
 --
 -- What a button casts can only be changed out of combat (WoW's rule for clickable
 -- buttons). Everything you see on it (cooldown, tint, fading, counts) updates anytime.
@@ -42,8 +44,9 @@ local function Resolve(slot)
         return nil, nil, icon
     end
 end
+ns.Resolve = Resolve
 
--- Secure attributes: what clicking the button does. Out of combat only.
+-- Secure attributes: what clicking a main-bar button does. Out of combat only.
 function ns:ApplySlotAttributes(btn, slot)
     btn:SetAttribute("type", nil)
     btn:SetAttribute("spell", nil)
@@ -66,59 +69,107 @@ end
 -- Mouse clicks: modern secure buttons act on mouse-down when "cast on key down" is on
 -- (the default) and on mouse-up otherwise. Registering the wrong one means clicks
 -- silently do nothing, so follow the setting. Out of combat only.
+function ns:ClickMode()
+    local keyDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown")
+    return keyDown and "AnyDown" or "AnyUp"
+end
+
 function ns:UpdateClickRegistration()
     ns:RunOutOfCombat("clicks", function()
-        local keyDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown")
-        local mode = keyDown and "AnyDown" or "AnyUp"
+        local mode = ns:ClickMode()
         for _, btn in ipairs(ns.buttons) do
             btn:RegisterForClicks(mode)
+        end
+        if ns.UpdatePlateClickRegistration then
+            ns:UpdatePlateClickRegistration(mode)
         end
     end)
 end
 
--- Cooldowns (on cooldown events and slot changes) -----------------------------
+-- Look --------------------------------------------------------------------------
 
-local function ClearCooldown(btn)
-    btn.cooldown:Clear()
-    btn.fadeDuration = nil
-    btn.cdStart, btn.cdDuration = nil, nil
+-- Icon, border, cooldown sweep with countdown numbers, count text and "+" for empty slots.
+function ns:DecorateButton(btn)
+    btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+    btn.bg:SetPoint("TOPLEFT", -1, 1)
+    btn.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+    btn.bg:SetColorTexture(0, 0, 0, 0.8)
+
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetAllPoints()
+    btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+
+    -- The cooldown sweep shows its own countdown numbers (they work with hidden values).
+    btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+    btn.cooldown:SetAllPoints()
+    if btn.cooldown.SetHideCountdownNumbers then
+        btn.cooldown:SetHideCountdownNumbers(false)
+    end
+    if btn.cooldown.SetMinimumCountdownDuration then
+        btn.cooldown:SetMinimumCountdownDuration(MIN_COUNTDOWN_MS)
+    end
+
+    -- Count and "+" sit on their own layer above the cooldown sweep.
+    local overlay = CreateFrame("Frame", nil, btn)
+    overlay:SetAllPoints()
+    overlay:SetFrameLevel(btn.cooldown:GetFrameLevel() + 2)
+
+    btn.count = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    btn.empty = overlay:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+    btn.empty:SetPoint("CENTER")
+    btn.empty:SetText("+")
 end
 
-function ns:UpdateCooldown(btn)
-    local slot = btn.slot
-    if not slot then
-        return ClearCooldown(btn)
+-- Sets the size of the cooldown countdown numbers to fit the button.
+function ns:StyleCountdown(btn, size)
+    local text = btn.cooldown.GetCountdownFontString and btn.cooldown:GetCountdownFontString()
+    if text then
+        text:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
     end
+end
 
+-- Cooldowns (on cooldown events and slot changes) -----------------------------
+
+-- Cooldown info for a slot: duration objects on the modern engine, else plain numbers.
+-- Returns full (sweep, includes the global cooldown), real (without it: drives fading),
+-- start, duration (plain numbers, older clients and items).
+function ns:SlotCooldown(slot)
+    if not slot then return end
     local kind, ref = Resolve(slot)
     if kind == "spell" and C.HasDurationAPI then
-        local full = C.GetSpellCooldownDuration(ref, false) -- includes the global cooldown: sweep
-        local real = C.GetSpellCooldownDuration(ref, true) -- without it: drives fading
-        if full then
-            btn.cooldown:SetCooldownFromDurationObject(full)
-        else
-            btn.cooldown:Clear()
-        end
-        btn.fadeDuration = real
-        btn.cdStart, btn.cdDuration = nil, nil
-        return
+        return C.GetSpellCooldownDuration(ref, false), C.GetSpellCooldownDuration(ref, true)
     end
-
-    -- Items, and spells on older clients: plain numbers.
     local start, duration, enabled
     if kind == "spell" then
         start, duration, enabled = C.GetSpellCooldown(ref)
     elseif kind == "item" then
         start, duration, enabled = C.GetItemCooldown(ref)
     end
-    btn.fadeDuration = nil
     if start and duration and duration > 0 and enabled then
+        return nil, nil, start, duration
+    end
+end
+
+-- Shows cooldown info (from SlotCooldown) on a button.
+function ns:ShowCooldown(btn, full, real, start, duration)
+    if full then
+        btn.cooldown:SetCooldownFromDurationObject(full)
+    elseif start then
         btn.cooldown:SetCooldown(start, duration)
-        btn.cdStart, btn.cdDuration = start, duration
     else
         btn.cooldown:Clear()
-        btn.cdStart, btn.cdDuration = nil, nil
     end
+    btn.fadeDuration = real
+    btn.cdStart, btn.cdDuration = start, duration
+end
+
+function ns:UpdateCooldown(btn)
+    ns:ShowCooldown(btn, ns:SlotCooldown(btn.slot))
 end
 
 function ns:UpdateCooldowns()
@@ -127,7 +178,7 @@ function ns:UpdateCooldowns()
     end
 end
 
--- Everything else (every 0.1 s while the bar is visible) ----------------------
+-- Everything else (every 0.1 s while visible) --------------------------------
 
 function ns:UpdateButton(btn)
     local slot = btn.slot
@@ -135,7 +186,7 @@ function ns:UpdateButton(btn)
 
     if not slot then
         btn.icon:SetTexture(nil)
-        btn.empty:SetShown(not layout.locked)
+        btn.empty:SetShown(not layout.locked and not btn.isPlate)
         btn.count:SetText("")
         btn:SetAlpha(1)
         return
@@ -145,11 +196,13 @@ function ns:UpdateButton(btn)
     local kind, ref, icon = Resolve(slot)
     btn.icon:SetTexture(icon)
 
+    -- Main bar: range to your target. Nameplate buttons: range to that nameplate's mob.
+    local unit = btn.unit or "target"
     local usable, noPower, inRange = true, false, nil
     if kind == "spell" then
         usable, noPower = C.IsSpellUsable(ref)
-        if UnitExists("target") then
-            inRange = C.IsSpellInRange(ref, "target")
+        if UnitExists(unit) then
+            inRange = C.IsSpellInRange(ref, unit)
         end
         if C.HasDurationAPI then
             btn.count:SetText(C.GetSpellDisplayCount(ref)) -- may be secret; the text shows it
@@ -172,7 +225,7 @@ function ns:UpdateButton(btn)
         btn.count:SetText("")
     end
 
-    -- Tint: red = target out of range, blue = not enough mana/rage/energy, grey = unusable.
+    -- Tint: red = out of range, blue = not enough mana/rage/energy, grey = unusable.
     if inRange == false then
         btn.icon:SetVertexColor(1, 0.25, 0.25)
     elseif noPower then
@@ -205,7 +258,7 @@ function ns:UpdateButtons()
     end
 end
 
--- Changing slots (out of combat) --------------------------------------------
+-- Drag and drop (out of combat) -------------------------------------------------
 
 local function SameContent(a, b)
     if not a or not b or a.kind ~= b.kind then
@@ -215,16 +268,6 @@ local function SameContent(a, b)
         return a.name == b.name
     end
     return a.id == b.id
-end
-
-function ns:SetSlot(index, slot)
-    ns.slots[index] = slot
-    local btn = ns.buttons[index]
-    btn.slot = slot
-    ns:ApplySlotAttributes(btn, slot)
-    ns:ApplyLayout()
-    ns:UpdateCooldown(btn)
-    ns:UpdateButton(btn)
 end
 
 function ns:PickupSlot(slot)
@@ -238,61 +281,85 @@ function ns:PickupSlot(slot)
     end
 end
 
--- Puts whatever is on the cursor into a slot. Each ability can be on the bar once:
--- dropping one that's already there moves it (the two slots swap). Otherwise the slot's
--- old content goes onto the cursor, like Blizzard's action bars.
-function ns:DropOnSlot(index)
+-- What's on the cursor, as a slot (spell, macro or item), or nil.
+local function SlotFromCursor()
     local kind, a, b, c = GetCursorInfo()
-    if not kind then return end
+    if kind == "spell" then
+        local spellID = (type(c) == "number" and c) or C.SpellIDFromBook(a, b)
+        local name = spellID and C.GetSpellInfo(spellID)
+        if name then
+            return { kind = "spell", id = spellID, name = name }
+        end
+    elseif kind == "macro" then
+        local name = GetMacroInfo(a)
+        if name then
+            return { kind = "macro", name = name }
+        end
+    elseif kind == "item" and type(a) == "number" then
+        return { kind = "item", id = a }
+    end
+end
+
+-- Puts whatever is on the cursor into slots[index], using set(index, slot) to store it.
+-- Each ability can be in a list once: dropping one that's already there moves it (the two
+-- slots swap). Otherwise the slot's old content goes onto the cursor, like Blizzard's bars.
+function ns:DropInto(slots, index, set)
+    if not GetCursorInfo() then return end
     if InCombatLockdown() then
         ns.Print("Abilities can't be changed during combat.")
         return
     end
 
-    local new
-    if kind == "spell" then
-        local spellID = (type(c) == "number" and c) or C.SpellIDFromBook(a, b)
-        local name = spellID and C.GetSpellInfo(spellID)
-        if name then
-            new = { kind = "spell", id = spellID, name = name }
-        end
-    elseif kind == "macro" then
-        local name = GetMacroInfo(a)
-        if name then
-            new = { kind = "macro", name = name }
-        end
-    elseif kind == "item" and type(a) == "number" then
-        new = { kind = "item", id = a }
-    end
-
+    local new = SlotFromCursor()
     if not new then
         ns.Print("Only spells, macros and items can go on the bar.")
         return
     end
 
-    local old = ns.slots[index]
+    local old = slots[index]
     ClearCursor()
     if SameContent(old, new) then
         return -- dropped back where it already is
     end
 
     for j = 1, ns.MAX_BUTTONS do
-        if j ~= index and SameContent(ns.slots[j], new) then
-            ns:SetSlot(j, old)
-            ns:SetSlot(index, new)
+        if j ~= index and SameContent(slots[j], new) then
+            set(j, old)
+            set(index, new)
             return
         end
     end
 
-    ns:SetSlot(index, new)
+    set(index, new)
     if old then
         ns:PickupSlot(old)
     end
 end
 
--- Re-reads the active spec's abilities into the buttons. Out of combat only.
+-- Main bar slots ---------------------------------------------------------------
+
+function ns:SetSlot(index, slot)
+    ns.slots[index] = slot
+    local btn = ns.buttons[index]
+    btn.slot = slot
+    ns:ApplySlotAttributes(btn, slot)
+    ns:ApplyLayout()
+    ns:UpdateCooldown(btn)
+    ns:UpdateButton(btn)
+end
+
+local function SetMainSlot(index, slot)
+    ns:SetSlot(index, slot)
+end
+
+function ns:DropOnSlot(index)
+    ns:DropInto(ns.slots, index, SetMainSlot)
+end
+
+-- Re-reads the active spec's abilities (main bar and nameplate set). Out of combat only.
 function ns:RefreshSlots()
     ns.slots = ns:GetSlots()
+    ns.plateSlots = ns:GetPlateSlots()
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
         ns:ApplySlotAttributes(btn, btn.slot)
@@ -301,24 +368,19 @@ function ns:RefreshSlots()
     ns:UpdateCooldowns()
 end
 
--- Creation ------------------------------------------------------------------
+-- Tooltips ---------------------------------------------------------------------
 
-local function OnEnter(self)
-    -- While locked, tooltips only show if turned on: they cover the fight.
-    if ns.db.layout.locked and not ns.db.layout.tooltips then
-        return
-    end
-    -- Show it where the game normally puts tooltips (bottom-right), not over the fight.
+-- Ability tooltip in the game's default tooltip spot (bottom-right), not over the fight.
+function ns:ShowSlotTooltip(owner, slot, emptyText)
     if GameTooltip_SetDefaultAnchor then
-        GameTooltip_SetDefaultAnchor(GameTooltip, self)
+        GameTooltip_SetDefaultAnchor(GameTooltip, owner)
     else
-        GameTooltip:SetOwner(self, "ANCHOR_NONE")
+        GameTooltip:SetOwner(owner, "ANCHOR_NONE")
         GameTooltip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 120)
     end
-    local slot = self.slot
     if not slot then
         GameTooltip:SetText("Empty slot")
-        GameTooltip:AddLine("Drag a spell, macro or item here.", 1, 1, 1, true)
+        GameTooltip:AddLine(emptyText or "Drag a spell, macro or item here.", 1, 1, 1, true)
     elseif slot.kind == "spell" then
         GameTooltip:SetSpellByID(slot.id)
     elseif slot.kind == "item" then
@@ -334,7 +396,17 @@ local function OnEnter(self)
         end
         GameTooltip:AddLine("Macro: " .. slot.name, 0.6, 0.6, 0.6)
     end
-    if slot then
+end
+
+-- Main bar buttons --------------------------------------------------------------
+
+local function OnEnter(self)
+    -- While locked, tooltips only show if turned on: they cover the fight.
+    if ns.db.layout.locked and not ns.db.layout.tooltips then
+        return
+    end
+    ns:ShowSlotTooltip(self, self.slot)
+    if self.slot then
         if ns.db.layout.locked then
             GameTooltip:AddLine("Shift-drag to remove.", 0.5, 0.8, 1)
         else
@@ -382,40 +454,7 @@ local function CreateButton(index)
     local btn = CreateFrame("Button", "AbilityBarButton" .. index, ns.root, "SecureActionButtonTemplate")
     btn:SetID(index)
     btn:RegisterForDrag("LeftButton")
-
-    btn.bg = btn:CreateTexture(nil, "BACKGROUND")
-    btn.bg:SetPoint("TOPLEFT", -1, 1)
-    btn.bg:SetPoint("BOTTOMRIGHT", 1, -1)
-    btn.bg:SetColorTexture(0, 0, 0, 0.8)
-
-    btn.icon = btn:CreateTexture(nil, "ARTWORK")
-    btn.icon:SetAllPoints()
-    btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
-
-    -- The cooldown sweep shows its own countdown numbers (they work with hidden values).
-    btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
-    btn.cooldown:SetAllPoints()
-    if btn.cooldown.SetHideCountdownNumbers then
-        btn.cooldown:SetHideCountdownNumbers(false)
-    end
-    if btn.cooldown.SetMinimumCountdownDuration then
-        btn.cooldown:SetMinimumCountdownDuration(MIN_COUNTDOWN_MS)
-    end
-
-    -- Count and "+" sit on their own layer above the cooldown sweep.
-    local overlay = CreateFrame("Frame", nil, btn)
-    overlay:SetAllPoints()
-    overlay:SetFrameLevel(btn.cooldown:GetFrameLevel() + 2)
-
-    btn.count = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
-
-    btn.empty = overlay:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
-    btn.empty:SetPoint("CENTER")
-    btn.empty:SetText("+")
+    ns:DecorateButton(btn)
 
     btn:SetScript("OnEnter", OnEnter)
     btn:SetScript("OnLeave", OnLeave)
@@ -423,21 +462,11 @@ local function CreateButton(index)
     btn:SetScript("OnReceiveDrag", OnReceiveDrag)
     btn:SetScript("PreClick", PreClick)
     btn:SetScript("PostClick", PostClick)
-
     return btn
 end
 
--- Sets the size of the cooldown countdown numbers to fit the button.
-function ns:StyleCountdown(btn, size)
-    local text = btn.cooldown.GetCountdownFontString and btn.cooldown:GetCountdownFontString()
-    if text then
-        text:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
-    end
-end
-
 function ns:CreateButtons()
-    -- The buttons sit in a row inside this holder. Moving the holder moves them all; it is
-    -- secure so a secure script may move it during combat (see Nameplate.lua).
+    -- The buttons sit in a row inside this holder, so they move as one group.
     ns.holder = CreateFrame("Frame", "AbilityBarButtonHolder", ns.root, "SecureHandlerStateTemplate")
     ns.holder:SetSize(1, 1)
 
@@ -447,6 +476,7 @@ function ns:CreateButtons()
     ns:UpdateClickRegistration()
 
     -- One ticker for all buttons. It lives on the anchor, so it stops when the bar is hidden.
+    -- Nameplate buttons have their own ticker (PlateButtons.lua).
     local ticker = CreateFrame("Frame", nil, ns.root)
     local elapsed = 0
     ticker:SetScript("OnUpdate", function(_, delta)

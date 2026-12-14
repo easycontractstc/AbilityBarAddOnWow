@@ -14,7 +14,7 @@ Core.lua
 EnemyBar.lua
 Buttons.lua
 PowerBar.lua
-Nameplate.lua
+PlateButtons.lua
 Layout.lua
 Options.lua
 Minimap.lua

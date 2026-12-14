@@ -89,8 +89,8 @@ local function Toggle(col, label, key)
         Layout()[key] = not Layout()[key]
         Apply()
         self:Refresh()
-        if key == "attachToPlate" then
-            ns:NameplateModeHint()
+        if key == "plateButtons" then
+            ns:PlateButtonsHint()
         end
     end)
     btn:SetPoint("TOPLEFT", col.x, col.y)
@@ -202,19 +202,15 @@ local function CreateWindow()
         { text = "Any target", value = "any" },
     })
 
-    Header(left, "Display")
-    Toggle(left, "Ability tooltips while locked", "tooltips")
-    Toggle(left, "Rage / energy / mana bar above the buttons", "powerBar")
-    Toggle(left, "Amount shown inside the power bar", "powerText")
-    Slider(left, "Power bar height (8+ shows the amount)", "powerHeight", 2, 24)
-
     left.y = left.y - 6
-    Header(left, "Experimental")
-    Toggle(left, "Buttons under the target's nameplate", "attachToPlate")
-    Hint(left, "Attaches when you target something out of combat and stays with that mob during the fight. If its nameplate disappears, the buttons go back next to the enemy bar. Switching targets mid-fight can't move them.", 52)
+    Header(left, "Nameplate abilities")
+    Toggle(left, "Abilities on enemy nameplates", "plateButtons")
+    Hint(left, "A second set (e.g. Charge, Intercept) under every enemy's nameplate. Clicking one targets that enemy and uses it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
+    Slider(left, "How many", "plateCount", 1, 6)
+    Slider(left, "Button size", "plateButtonSize", 14, 48)
     Slider(left, "Distance below the nameplate", "plateOffset", -40, 60)
 
-    -- Right column: sizes ----------------------------------------------------
+    -- Right column: sizes and display ------------------------------------------
     local right = Column(PADDING + COLUMN + GAP)
 
     Header(right, "Size")
@@ -225,6 +221,13 @@ local function CreateWindow()
     Slider(right, "Enemy bar width", "barWidth", 80, 600)
     Slider(right, "Enemy bar height", "barHeight", 8, 40)
     Slider(right, "Overall scale", "scale", 50, 200, true)
+
+    right.y = right.y - 6
+    Header(right, "Display")
+    Toggle(right, "Ability tooltips while locked", "tooltips")
+    Toggle(right, "Rage / energy / mana bar above the buttons", "powerBar")
+    Toggle(right, "Amount shown inside the power bar", "powerText")
+    Slider(right, "Power bar height (8+ shows the amount)", "powerHeight", 2, 24)
 
     local half = math.floor((COLUMN - 6) / 2)
     local reset = Button("Reset size & position", half, function()
@@ -251,7 +254,7 @@ local function CreateWindow()
 end
 
 StaticPopupDialogs["ABILITYBAR_CLEAR"] = {
-    text = "Remove all abilities from AbilityBar for this spec?",
+    text = "Remove all abilities from AbilityBar for this spec (main bar and nameplate abilities)?",
     button1 = YES,
     button2 = NO,
     OnAccept = function()

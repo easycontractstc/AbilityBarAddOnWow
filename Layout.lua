@@ -63,29 +63,23 @@ local function DoLayout()
 
     ns:LayoutPowerBar(layout)
 
-    -- "UNLOCKED" label on the side of the enemy bar away from the buttons.
-    local label = root.unlockedLabel
-    label:ClearAllPoints()
+    -- The buttons: centered on the chosen side of the enemy bar. The power bar sits on top
+    -- of the buttons, so when they hang below the bar, leave room for it.
+    local powerRoom = layout.powerBar and (layout.powerHeight + 2) or 0
+    holder:ClearAllPoints()
     if layout.side == "BOTTOM" then
-        label:SetPoint("BOTTOM", root, "TOP", 0, 4)
-    else
-        label:SetPoint("TOP", root, "BOTTOM", 0, -4)
-    end
-    SetShown(label, not layout.locked)
-
-    -- The holder's home: centered on the chosen side of the enemy bar. The power bar sits
-    -- on top of the buttons, so when they hang below something, leave room for it.
-    ns.powerRoom = layout.powerBar and (layout.powerHeight + 2) or 0
-    if layout.side == "BOTTOM" then
-        ns:SetHolderHome("TOP", "BOTTOM", 0, -gap - ns.powerRoom)
+        holder:SetPoint("TOP", root, "BOTTOM", 0, -gap - powerRoom)
     elseif layout.side == "LEFT" then
-        ns:SetHolderHome("RIGHT", "LEFT", -gap, 0)
+        holder:SetPoint("RIGHT", root, "LEFT", -gap, 0)
     elseif layout.side == "RIGHT" then
-        ns:SetHolderHome("LEFT", "RIGHT", gap, 0)
+        holder:SetPoint("LEFT", root, "RIGHT", gap, 0)
     else -- TOP
-        ns:SetHolderHome("BOTTOM", "TOP", 0, gap)
+        holder:SetPoint("BOTTOM", root, "TOP", 0, gap)
     end
-    ns:UpdatePlateAttachment()
+
+    -- Second ability set: setup row while unlocked, buttons on enemy nameplates.
+    ns:LayoutPlateSetup(layout)
+    ns:RefreshPlateGroups()
 
     RegisterStateDriver(root, "visibility", VisibilityCondition(layout))
 
