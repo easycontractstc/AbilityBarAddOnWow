@@ -22,7 +22,6 @@ local NUMBERS = {
     powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
     platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
     platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
-    rotsize = { key = "rotationSize", min = 24, max = 96, label = "Rotation button size" },
 }
 
 -- On/off settings: command -> layout key and label.
@@ -36,8 +35,6 @@ local TOGGLES = {
     glowrange = { key = "highlightRange", label = "Out of range counts as not ready (glow)" },
     waitrage = { key = "highlightWaitPower", label = "Glow waits for rage (doesn't skip to cheaper abilities)" },
     hidecd = { key = "hideOnCooldown", label = "Hide abilities while on cooldown" },
-    rotation = { key = "rotation", label = "Rotation button" },
-    rotswing = { key = "rotationNextSwing", label = "Rotation button includes Heroic Strike/Cleave (last)" },
 }
 
 local function ShowValue(spec)
@@ -107,10 +104,6 @@ local function Help()
     Print(("  /abb glow on|off  [%s]   /abb glowrange on|off  [%s]   /abb waitrage on|off  [%s]  (order: Priority tab)"):format(
         layout.highlight and "on" or "off", layout.highlightRange and "on" or "off", layout.highlightWaitPower and "on" or "off"))
     Print(("  /abb hidecd on|off  [%s]  hide abilities while on cooldown"):format(layout.hideOnCooldown and "on" or "off"))
-    Print(("  /abb rotation on|off  [%s]   /abb rotsize <24-96>  [%s]  Rotation button"):format(
-        layout.rotation and "on" or "off", ShowValue(NUMBERS.rotsize)))
-    Print(("  /abb rotswing on|off  [%s]  include Heroic Strike/Cleave (last)   /abb rotstatus  - show its macro"):format(
-        layout.rotationNextSwing and "on" or "off"))
     Print(("  /abb power on|off  [%s]   /abb powertext on|off  [%s]   /abb powerheight <2-24>  [%s]"):format(
         layout.powerBar and "on" or "off", layout.powerText and "on" or "off", ShowValue(NUMBERS.powerheight)))
     Print(("  /abb plates on|off  [%s]  second set beside your target's nameplate"):format(layout.plateButtons and "on" or "off"))
@@ -191,8 +184,6 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         local where = (side == "TOP" and "above") or (side == "BOTTOM" and "below")
             or ("to the " .. arg .. " of")
         Print("Nameplate abilities now sit " .. where .. " the nameplate.")
-    elseif cmd == "rotstatus" then
-        ns:RotationStatus()
     elseif cmd == "auras" then
         ns:AuraStatus()
     elseif cmd == "platestatus" then

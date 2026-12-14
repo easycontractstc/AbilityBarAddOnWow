@@ -83,9 +83,6 @@ function ns:UpdateClickRegistration()
         if ns.UpdatePlateClickRegistration then
             ns:UpdatePlateClickRegistration(mode)
         end
-        if ns.UpdateRotationClickRegistration then
-            ns:UpdateRotationClickRegistration(mode)
-        end
     end)
 end
 

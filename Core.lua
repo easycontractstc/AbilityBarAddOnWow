@@ -49,9 +49,6 @@ ns.defaults = {
         highlightRange = true, -- out of range counts as not ready for the glow
         highlightWaitPower = true, -- glow waits for rage on your top ability (doesn't skip ahead)
         hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
-        rotation = true, -- Rotation button: casts the first castable ability in priority order
-        rotationSize = 48,
-        rotationNextSwing = false, -- include Heroic Strike/Cleave (last) in the Rotation button
     },
     minimap = {
         hide = false,
@@ -206,7 +203,6 @@ function ns:ADDON_LOADED(loadedName)
     self:CreateButtons()
     self:CreateHighlights()
     self:CreateDebuffTracking()
-    self:CreateRotationButton()
     self:CreatePowerBar()
     self:CreateStanceIcon()
     self:CreatePlateButtons()
