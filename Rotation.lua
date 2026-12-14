@@ -15,6 +15,9 @@
 --     opacity the game sets from the hidden cooldown state. Only the first castable one
 --     shows. Here "castable" follows the game's rules: being short on rage skips an
 --     ability (the game won't wait), unlike the glow's "Wait for rage".
+--   * "On next swing" abilities (Heroic Strike, Cleave...) always count as a success when
+--     affordable, so they'd block everything below them; they go last, as "/cast !Name"
+--     ("!" = queue it, never cancel it on a second click).
 --   * Included: spells and items from your priority list. Left out: your own macros
 --     (their lines would mix into the rotation) and abilities set to "Only if missing"
 --     (a macro can't check whether your debuff is on the target).
@@ -25,23 +28,64 @@ local GCD_MAX = 1.5
 local BUTTON_NAME = "AbilityBarRotationButton"
 
 local button -- the secure, clickable Rotation button
-local faces = {} -- [main slot index] = { gates = {...}, own = frame }
+local faces = {} -- [rotation position] = { gates = {...}, own = frame, icon = texture }
+local order = {} -- [rotation position] = main slot index (set by the layout)
+local nextSwing = {} -- [main slot index] = true for "on next swing" abilities
 
 -- Which main-bar abilities take part in the rotation.
 local function Eligible(slot)
     return slot and (slot.kind == "spell" or slot.kind == "item") and not slot.whenMissing
 end
 
-local function MacroText()
-    local lines = {}
+-- "On next swing" abilities (Heroic Strike, Cleave, Maul, Raptor Strike...): casting them
+-- only queues them on your next weapon swing, so the game treats the line as a success
+-- whenever you have the rage (even out of range), and casting again cancels them. They
+-- go last in the rotation, with "!" so a click never cancels them.
+local NEXT_SWING_NAMES = { ["Heroic Strike"] = true, ["Cleave"] = true, ["Maul"] = true, ["Raptor Strike"] = true }
+
+local function IsNextSwing(slot)
+    if not slot or slot.kind ~= "spell" then return false end
+    if NEXT_SWING_NAMES[slot.name] then return true end
+    local ok, text = pcall(function()
+        return C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(slot.id)
+    end)
+    if ok and type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+        local lower = text:lower()
+        return lower:find("next melee", 1, true) or lower:find("next attack", 1, true)
+            or lower:find("next swing", 1, true) or false
+    end
+    return false
+end
+
+-- Rotation order: eligible abilities in priority order, "next swing" ones moved to the end.
+local function BuildOrder()
+    wipe(order)
+    wipe(nextSwing)
+    local later = {}
     for i = 1, ns.db.layout.numButtons do
         local slot = ns.slots and ns.slots[i]
         if Eligible(slot) then
-            if slot.kind == "spell" then
-                lines[#lines + 1] = "/cast " .. slot.name
+            if IsNextSwing(slot) then
+                nextSwing[i] = true
+                later[#later + 1] = i
             else
-                lines[#lines + 1] = "/use item:" .. slot.id
+                order[#order + 1] = i
             end
+        end
+    end
+    for _, i in ipairs(later) do
+        order[#order + 1] = i
+    end
+end
+
+local function MacroText()
+    local lines = {}
+    for _, i in ipairs(order) do
+        local slot = ns.slots[i]
+        if slot.kind == "spell" then
+            lines[#lines + 1] = "/cast " .. (nextSwing[i] and "!" or "") .. slot.name
+        else
+            lines[#lines + 1] = "/use item:" .. slot.id
         end
     end
     if #lines == 0 then return nil end
@@ -50,8 +94,15 @@ local function MacroText()
     return table.concat(lines, "\n")
 end
 
+local function IsQueued(spellName)
+    local fn = (C_Spell and C_Spell.IsCurrentSpell) or IsCurrentSpell
+    if not fn then return false end
+    local ok, current = pcall(fn, spellName)
+    return ok and current == true
+end
+
 -- "ready", "notready" or "cooldown", by the game's rules for a /cast line.
-local function CastState(btn)
+local function CastState(btn, index)
     local slot = btn.slot
     if not Eligible(slot) or not btn:IsShown() or not btn.resolvedKind then
         return "notready"
@@ -59,7 +110,12 @@ local function CastState(btn)
     if not btn.usableNow then -- includes not enough rage: the line would fail
         return "notready"
     end
-    if btn.inRange == false then
+    if nextSwing[index] then
+        -- Queues even out of range; already queued means the "!" line does nothing.
+        if IsQueued(slot.name) then
+            return "notready"
+        end
+    elseif btn.inRange == false then
         return "notready"
     end
     if btn.fadeDuration then
@@ -80,22 +136,25 @@ local function CreateFaceIcon(parent)
     return icon
 end
 
+-- Face position p shows rotation ability order[p] only if it's castable and every ability
+-- before it in the rotation (positions 1..p-1) isn't.
 function ns:UpdateRotationFace()
     if not button or not button:IsVisible() then return end
     local states = {}
-    for j, btn in ipairs(ns.buttons) do
-        states[j] = CastState(btn)
+    for p, index in ipairs(order) do
+        states[p] = CastState(ns.buttons[index], index)
     end
     local anyShown = false
-    for k, face in ipairs(faces) do
-        local btn = ns.buttons[k]
-        if not Eligible(btn.slot) or not btn:IsShown() then
+    for p, face in ipairs(faces) do
+        local index = order[p]
+        local btn = index and ns.buttons[index]
+        if not btn or not Eligible(btn.slot) or not btn:IsShown() then
             face.own:Hide()
         else
-            for j, gate in ipairs(face.gates) do
-                ns.SetGate(gate, states[j], ns.buttons[j])
+            for q, gate in ipairs(face.gates) do
+                ns.SetGate(gate, states[q], ns.buttons[order[q]])
             end
-            ns.SetOwn(face.own, states[k], btn)
+            ns.SetOwn(face.own, states[p], btn)
             face.icon:SetTexture(btn.icon:GetTexture())
             face.own:Show()
             anyShown = true
@@ -169,6 +228,7 @@ end
 
 -- Placement and macro (called by the layout, out of combat).
 function ns:LayoutRotationButton(layout)
+    BuildOrder()
     local text = MacroText()
     button:SetAttribute("macrotext", text)
     local show = layout.rotation and layout.locked and text ~= nil

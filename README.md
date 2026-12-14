@@ -47,7 +47,9 @@ makes an ability invisible until the game says it's usable (Overpower, Revenge, 
 ability in your priority list that the game can cast right now, and its face shows which
 one. The game makes that choice at click time (its macro lists your abilities in order;
 lines that can't be cast are skipped), so it rotates even in combat. It can't wait for
-rage, and leaves out your own macros and "Only if missing" abilities. The glow works even though the
+rage, and leaves out your own macros and "Only if missing" abilities. "On next swing"
+abilities (Heroic Strike, Cleave) go last in the rotation, since the game always accepts
+them when you have the rage. The glow works even though the
 game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
 opacity the game sets from the hidden cooldown state.
 
