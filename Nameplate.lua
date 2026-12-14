@@ -63,7 +63,7 @@ local attachedPlate
 
 local function PlaceUnderPlate(plate)
     ns.holder:ClearAllPoints()
-    ns.holder:SetPoint("TOP", plate, "BOTTOM", 0, -ns.db.layout.plateOffset)
+    ns.holder:SetPoint("TOP", plate, "BOTTOM", 0, -ns.db.layout.plateOffset - (ns.powerRoom or 0))
 end
 
 local function Attach()

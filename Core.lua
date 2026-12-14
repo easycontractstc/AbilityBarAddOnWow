@@ -38,6 +38,8 @@ ns.defaults = {
         attachToPlate = false, -- experimental: buttons under the target's nameplate
         plateOffset = 0, -- distance below the nameplate (negative = higher)
         tooltips = false, -- ability tooltips while locked (always shown while unlocked)
+        powerBar = true, -- thin rage/energy/mana bar above the buttons
+        powerHeight = 5,
     },
     minimap = {
         hide = false,
@@ -165,6 +167,7 @@ function ns:ADDON_LOADED(loadedName)
     -- Secure frames are created here, during the loading screen, where it is always allowed.
     self:CreateEnemyBar()
     self:CreateButtons()
+    self:CreatePowerBar()
     self:CreateNameplateTracker()
 
     self:RegisterEvent("PLAYER_LOGIN")

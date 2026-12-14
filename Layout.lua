@@ -61,9 +61,13 @@ local function DoLayout()
         SetShown(btn, i <= count and (btn.slot ~= nil or not layout.locked))
     end
 
-    -- The holder's home: centered on the chosen side of the enemy bar.
+    ns:LayoutPowerBar(layout)
+
+    -- The holder's home: centered on the chosen side of the enemy bar. The power bar sits
+    -- on top of the buttons, so when they hang below something, leave room for it.
+    ns.powerRoom = layout.powerBar and (layout.powerHeight + 2) or 0
     if layout.side == "BOTTOM" then
-        ns:SetHolderHome("TOP", "BOTTOM", 0, -gap)
+        ns:SetHolderHome("TOP", "BOTTOM", 0, -gap - ns.powerRoom)
     elseif layout.side == "LEFT" then
         ns:SetHolderHome("RIGHT", "LEFT", -gap, 0)
     elseif layout.side == "RIGHT" then
