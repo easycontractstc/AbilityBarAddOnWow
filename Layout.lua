@@ -63,7 +63,6 @@ local function DoLayout()
 
     ns:LayoutPowerBar(layout)
     ns:LayoutStanceIcon(layout)
-    ns:LayoutNextUp(layout)
 
     -- The buttons: centered on the chosen side of the enemy bar. The power bar sits on top
     -- of the buttons, so when they hang below the bar, leave room for it.

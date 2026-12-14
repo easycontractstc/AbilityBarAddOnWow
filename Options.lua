@@ -266,9 +266,7 @@ local function BuildPriority(page)
     Toggle(right, "Glow on the highest-priority ready ability", "highlight")
     Toggle(right, "Out of range counts as not ready", "highlightRange")
     Toggle(right, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
-    Toggle(right, "\"Next up\" icon above the bar", "nextUp")
-    Slider(right, "\"Next up\" icon size", "nextUpSize", 24, 96)
-    Hint(right, "During a fight, the first ability in your list that is off cooldown and usable gets a gold glow, and \"Next up\" shows it large above the bar (blue while waiting for rage; click the glowing button). Reactive abilities like Overpower or Execute count only when the game allows them.\n\nMoving an ability in this list also moves it on the bar. Order can't change during combat, and buttons can't slide over when one goes on cooldown (WoW freezes them in combat).", 150)
+    Hint(right, "During a fight, the first ability in your list that is off cooldown and usable gets a gold glow. Reactive abilities like Overpower or Execute count only when the game allows them. With \"Wait for rage\" on, the glow stays on your top ability while you build rage.\n\nMoving an ability in this list also moves it on the bar. Order can't change during combat, and buttons can't slide over when one goes on cooldown (WoW freezes them in combat).", 150)
     return math.min(left.y, right.y)
 end
 
