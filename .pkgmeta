@@ -1,0 +1,10 @@
+# BigWigs Packager configuration
+# https://github.com/BigWigsMods/packager/wiki/Preparing-the-PackageMeta-File
+
+package-as: AbilityBarAddOnWow
+
+enable-nolib-creation: no
+
+# Files starting with "." (.git, .github, .vscode, ...) are already left out.
+ignore:
+  - README.md

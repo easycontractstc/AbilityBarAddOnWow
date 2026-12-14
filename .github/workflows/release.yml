@@ -1,0 +1,27 @@
+name: Package and release
+
+# Runs when you push a version tag, e.g. v0.1.0 or v1.2.0-beta1.
+# Builds the add-on zip with the BigWigs Packager and attaches it to a GitHub Release.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # needed to create the GitHub Release
+
+    env:
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history so the packager can build the changelog
+
+      - name: Package and upload to GitHub Releases
+        uses: BigWigsMods/packager@v2

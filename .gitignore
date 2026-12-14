@@ -1,0 +1,14 @@
+# Packager output (if you ever run the packager locally)
+.release/
+*.zip
+
+# Editor / OS files
+.vscode/*
+!.vscode/extensions.json
+*.code-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets
+.env
