@@ -1,9 +1,22 @@
 ## Interface: 16001
 ## Title: AbilityBarAddOnWow
-## Notes: Ability bar add-on for World of Warcraft: Forever.
+## Notes: Your rotation abilities next to a compact enemy health and cast bar, so your eyes stay on the fight.
 ## Category: Action Bars
 ## Author: Juan Moreno
 ## Version: @project-version@
+## IconTexture: Interface\Icons\Ability_Marksmanship
+## AddonCompartmentFunc: AbilityBarAddOnWow_OnAddonCompartmentClick
 ## SavedVariables: AbilityBarAddOnWowDB
+## SavedVariablesPerCharacter: AbilityBarAddOnWowCharDB
 
+Compat.lua
 Core.lua
+EnemyBar.lua
+Buttons.lua
+PowerBar.lua
+Stance.lua
+PlateButtons.lua
+Layout.lua
+Options.lua
+Minimap.lua
+Commands.lua

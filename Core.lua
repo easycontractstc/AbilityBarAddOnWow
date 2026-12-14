@@ -1,5 +1,5 @@
 -- AbilityBarAddOnWow: Core
--- Entry point. Sets up the add-on namespace, saved variables, events and slash commands.
+-- Namespace, saved variables, event handling and the out-of-combat queue.
 
 local addonName, ns = ...
 
@@ -14,9 +14,47 @@ if version:find("@project%-version@") then
 end
 ns.version = version
 
--- Default settings. New keys added here are filled in for existing users on load.
-local defaults = {
+ns.MAX_BUTTONS = 12
+
+-- Account-wide settings. New keys added here are filled in for existing users on load.
+ns.defaults = {
     debug = false,
+    layout = {
+        point = "CENTER",
+        relPoint = "CENTER",
+        x = 0,
+        y = -150,
+        scale = 1,
+        barWidth = 220,
+        barHeight = 18,
+        castHeight = 12,
+        buttonSize = 36,
+        spacing = 4,
+        numButtons = 6,
+        side = "TOP", -- TOP, BOTTOM, LEFT or RIGHT of the enemy bar
+        fadeAlpha = 0.35, -- opacity of buttons on cooldown or unusable
+        showOn = "hostile", -- "hostile" or "any" target
+        locked = false,
+        plateButtons = false, -- second set of abilities on enemy nameplates (target + use)
+        plateCount = 3, -- how many nameplate abilities
+        plateButtonSize = 24,
+        plateSide = "RIGHT", -- beside the target's nameplate health bar: RIGHT, LEFT, TOP, BOTTOM
+        plateOffset = 0, -- distance from the nameplate (negative = closer / overlapping)
+        tooltips = false, -- ability tooltips while locked (always shown while unlocked)
+        powerBar = true, -- thin rage/energy/mana bar above the buttons
+        powerHeight = 12, -- 8 or more fits the number
+        powerText = true, -- current amount written inside the power bar
+        stanceIcon = true, -- current stance/form icon at the left end of the buttons
+    },
+    minimap = {
+        hide = false,
+        angle = 200, -- degrees around the minimap
+    },
+}
+
+-- Per-character settings: abilities are stored per spec group.
+ns.charDefaults = {
+    specs = {},
 }
 
 local function Print(...)
@@ -31,10 +69,22 @@ local function Debug(...)
 end
 ns.Debug = Debug
 
+local function DeepCopy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local copy = {}
+    for k, v in pairs(value) do
+        copy[k] = DeepCopy(v)
+    end
+    return copy
+end
+ns.DeepCopy = DeepCopy
+
 local function ApplyDefaults(db, defs)
     for key, value in pairs(defs) do
         if db[key] == nil then
-            db[key] = value
+            db[key] = DeepCopy(value)
         elseif type(value) == "table" and type(db[key]) == "table" then
             ApplyDefaults(db[key], value)
         end
@@ -53,12 +103,67 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 function ns:RegisterEvent(event)
-    frame:RegisterEvent(event)
+    return ns.C.TryRegisterEvent(frame, event)
 end
 
 function ns:UnregisterEvent(event)
     frame:UnregisterEvent(event)
 end
+
+-- Out-of-combat queue -------------------------------------------------------
+-- Clickable buttons can't be changed, moved, shown or hidden during combat.
+-- Anything that does that goes through here and waits for combat to end.
+
+local pending = {}
+
+function ns:RunOutOfCombat(key, fn)
+    if InCombatLockdown() then
+        pending[key] = fn
+        return false
+    end
+    fn()
+    return true
+end
+
+function ns:PLAYER_REGEN_ENABLED()
+    for key, fn in pairs(pending) do
+        pending[key] = nil
+        fn()
+    end
+end
+
+function ns:PLAYER_REGEN_DISABLED()
+    if not self.db.layout.locked then
+        Print("The bar is still unlocked. Type /abb lock after combat.")
+    end
+end
+
+-- Abilities for the active spec ---------------------------------------------
+
+local function SpecRecord()
+    local key = ns.C.GetSpecKey()
+    local specs = ns.charDB.specs
+    specs[key] = specs[key] or {}
+    specs[key].slots = specs[key].slots or {} -- main bar
+    specs[key].plateSlots = specs[key].plateSlots or {} -- nameplate abilities
+    return specs[key]
+end
+
+function ns:GetSlots()
+    return SpecRecord().slots
+end
+
+function ns:GetPlateSlots()
+    return SpecRecord().plateSlots
+end
+
+local function OnSpecChanged()
+    ns:RunOutOfCombat("slots", function()
+        ns:RefreshSlots()
+    end)
+end
+
+-- Startup -------------------------------------------------------------------
 
 function ns:ADDON_LOADED(loadedName)
     if loadedName ~= addonName then
@@ -67,33 +172,82 @@ function ns:ADDON_LOADED(loadedName)
     self:UnregisterEvent("ADDON_LOADED")
 
     AbilityBarAddOnWowDB = AbilityBarAddOnWowDB or {}
-    ApplyDefaults(AbilityBarAddOnWowDB, defaults)
+    ApplyDefaults(AbilityBarAddOnWowDB, self.defaults)
     self.db = AbilityBarAddOnWowDB
 
+    -- The "Over the nameplate" position was removed (it only existed for a targeting
+    -- approach the game refused); setups using it go beside the nameplate instead.
+    if self.db.layout.plateSide == "OVER" then
+        self.db.layout.plateSide = "RIGHT"
+        self.db.layout.plateOffset = 4
+    end
+
+    -- The power bar's first default (5) was too thin for the number added later.
+    if not self.db.powerHeightUpdated then
+        self.db.powerHeightUpdated = true
+        if self.db.layout.powerHeight == 5 then
+            self.db.layout.powerHeight = self.defaults.layout.powerHeight
+        end
+    end
+
+    AbilityBarAddOnWowCharDB = AbilityBarAddOnWowCharDB or {}
+    ApplyDefaults(AbilityBarAddOnWowCharDB, self.charDefaults)
+    self.charDB = AbilityBarAddOnWowCharDB
+
+    -- Secure frames are created here, during the loading screen, where it is always allowed.
+    self:CreateEnemyBar()
+    self:CreateButtons()
+    self:CreatePowerBar()
+    self:CreateStanceIcon()
+    self:CreatePlateButtons()
+
     self:RegisterEvent("PLAYER_LOGIN")
+    self:RegisterEvent("PLAYER_REGEN_ENABLED")
+    self:RegisterEvent("PLAYER_REGEN_DISABLED")
+    self:RegisterEvent("UPDATE_MACROS")
+    self:RegisterEvent("SPELLS_CHANGED")
+    self:RegisterEvent("CVAR_UPDATE")
+
+    -- Dual-spec change events differ between clients; register whichever exist.
+    self.ACTIVE_TALENT_GROUP_CHANGED = OnSpecChanged
+    self.ACTIVE_PLAYER_SPECIALIZATION_CHANGED = OnSpecChanged
+    self:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+    self:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
 end
 
 function ns:PLAYER_LOGIN()
-    Print(("v%s loaded. Type /abb for options."):format(self.version))
+    self:CreateMinimapButton()
+    self:RegisterSettingsCategory()
+    self:RefreshSlots()
+
+    local hasAbilities = next(self.slots) ~= nil
+    if self.db.layout.locked then
+        Print(("v%s loaded. Settings: minimap button or /abb."):format(self.version))
+    elseif not hasAbilities then
+        Print(("v%s loaded. The bar is unlocked in the middle of your screen:"):format(self.version))
+        Print("  drag spells, macros or items onto the + slots,")
+        Print("  drag the grey enemy bar to move it, then lock it (minimap button or /abb lock).")
+    else
+        Print(("v%s loaded. The bar is unlocked; lock it when it's set up (minimap button or /abb lock)."):format(self.version))
+    end
+    self:PlateButtonsHint()
+end
+
+-- Macro icons and spell lists can change; the button ticker picks up icons, this
+-- re-applies what each button casts (only possible out of combat).
+function ns:UPDATE_MACROS()
+    OnSpecChanged()
+end
+
+-- "Cast on key down" decides whether buttons react on mouse-down or mouse-up.
+function ns:CVAR_UPDATE()
+    self:UpdateClickRegistration()
+end
+
+function ns:SPELLS_CHANGED()
+    if self.slots then
+        self:UpdateButtons()
+    end
 end
 
 ns:RegisterEvent("ADDON_LOADED")
-
--- Slash commands
-SLASH_ABILITYBARADDONWOW1 = "/abb"
-SLASH_ABILITYBARADDONWOW2 = "/abilitybar"
-
-SlashCmdList.ABILITYBARADDONWOW = function(msg)
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
-
-    if cmd == "debug" then
-        ns.db.debug = not ns.db.debug
-        Print("Debug mode", ns.db.debug and "|cff00ff00on|r" or "|cffff0000off|r")
-    elseif cmd == "version" then
-        Print("Version", ns.version)
-    else
-        Print("Commands:")
-        Print("  /abb version - show the add-on version")
-        Print("  /abb debug - toggle debug messages")
-    end
-end
