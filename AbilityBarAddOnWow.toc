@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: AbilityBarAddOnWow
 ## Notes: Ability bar add-on for World of Warcraft: Forever.
+## Category: Action Bars
 ## Author: Juan Moreno
 ## Version: @project-version@
 ## SavedVariables: AbilityBarAddOnWowDB
