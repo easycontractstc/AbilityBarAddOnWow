@@ -89,6 +89,9 @@ local function Toggle(col, label, key)
         Layout()[key] = not Layout()[key]
         Apply()
         self:Refresh()
+        if key == "attachToPlate" then
+            ns:NameplateModeHint()
+        end
     end)
     btn:SetPoint("TOPLEFT", col.x, col.y)
     function btn:Refresh()

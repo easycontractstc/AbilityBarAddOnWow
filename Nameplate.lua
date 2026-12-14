@@ -93,6 +93,13 @@ local function Attach()
     PlaceUnderPlate(plate)
 end
 
+-- Called when the setting is switched on, to explain the one requirement.
+function ns:NameplateModeHint()
+    if ns.db.layout.attachToPlate and not ns.db.layout.locked then
+        ns.Print("Nameplate mode works while the bar is locked. Lock it: right-click the minimap button or /abb lock.")
+    end
+end
+
 -- Re-evaluates where the buttons should be. Waits for combat to end if needed.
 function ns:UpdatePlateAttachment()
     if not tracker then return end

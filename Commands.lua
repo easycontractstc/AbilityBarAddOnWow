@@ -141,6 +141,9 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
             Print("This will apply when combat ends.")
         end
         Print(("%s: %s."):format(toggle.label, arg))
+        if toggle.key == "attachToPlate" then
+            ns:NameplateModeHint()
+        end
     elseif cmd == "show" then
         if arg ~= "hostile" and arg ~= "any" then
             return Print("Usage: /abb show hostile|any")

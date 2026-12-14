@@ -308,7 +308,13 @@ local function OnEnter(self)
     if ns.db.layout.locked and not ns.db.layout.tooltips then
         return
     end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    -- Show it where the game normally puts tooltips (bottom-right), not over the fight.
+    if GameTooltip_SetDefaultAnchor then
+        GameTooltip_SetDefaultAnchor(GameTooltip, self)
+    else
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
+        GameTooltip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 120)
+    end
     local slot = self.slot
     if not slot then
         GameTooltip:SetText("Empty slot")

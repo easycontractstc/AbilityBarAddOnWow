@@ -306,6 +306,10 @@ function ns:CreateEnemyBar()
     end)
     ns.root = root
 
+    -- Shown while unlocked, so it's obvious the bar is in setup mode.
+    root.unlockedLabel = root:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    root.unlockedLabel:SetText("|cffff8040UNLOCKED|r - lock it: right-click the minimap button or /abb lock")
+
     health = CreateFrame("StatusBar", nil, root)
     health:SetStatusBarTexture(BAR_TEXTURE)
     health:SetMinMaxValues(0, 1)
