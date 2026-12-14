@@ -69,6 +69,7 @@ cooldown timers, which can still display them.
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, on every enemy nameplate) |
 | `/abb platecount <1-6>` / `platesize <14-48>` | How many nameplate abilities, and their size |
+| `/abb plateside below\|above\|left\|right` | Which side of the nameplate its buttons sit on |
 | `/abb plateoffset <-40-60>` | Distance between the nameplate and its buttons |
 | `/abb reset` | Default size and position (keeps abilities) |
 | `/abb clear` | Remove all abilities for this spec |

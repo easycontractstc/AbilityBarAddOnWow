@@ -5,7 +5,8 @@
 local _, ns = ...
 local Print = function(...) ns.Print(...) end
 
-local SIDES = { top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT" }
+local SIDES = { top = "TOP", bottom = "BOTTOM", left = "LEFT", right = "RIGHT",
+    above = "TOP", below = "BOTTOM" }
 
 -- Number settings: command -> layout key, min, max, and how the value is shown/stored.
 local NUMBERS = {
@@ -16,7 +17,7 @@ local NUMBERS = {
     height = { key = "barHeight", min = 8, max = 40, label = "Enemy bar height" },
     fade = { key = "fadeAlpha", min = 0, max = 100, percent = true, label = "Opacity while unavailable" },
     scale = { key = "scale", min = 50, max = 200, percent = true, label = "Overall scale" },
-    plateoffset = { key = "plateOffset", min = -40, max = 60, label = "Distance below the nameplate" },
+    plateoffset = { key = "plateOffset", min = -40, max = 60, label = "Distance from the nameplate" },
     powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
     platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
     platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
@@ -98,6 +99,7 @@ local function Help()
     Print(("  /abb plates on|off  [%s]  second set of abilities on enemy nameplates"):format(layout.plateButtons and "on" or "off"))
     Print(("  /abb platecount <1-6>  [%s]   /abb platesize <14-48>  [%s]   /abb plateoffset <-40-60>  [%s]"):format(
         ShowValue(NUMBERS.platecount), ShowValue(NUMBERS.platesize), ShowValue(NUMBERS.plateoffset)))
+    Print(("  /abb plateside below|above|left|right  [%s]"):format(layout.plateSide:lower()))
     Print("  /abb platestatus  - what the nameplate abilities see (for troubleshooting)")
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
@@ -159,6 +161,16 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         layout.showOn = arg
         ns:ApplyLayout()
         Print(arg == "any" and "The bar shows for any target." or "The bar shows for enemies you can attack.")
+    elseif cmd == "plateside" then
+        local side = SIDES[arg]
+        if not side then
+            return Print("Usage: /abb plateside below|above|left|right")
+        end
+        layout.plateSide = side
+        if not ns:ApplyLayout() then
+            Print("This will apply when combat ends.")
+        end
+        Print("Nameplate abilities now sit " .. ((side == "TOP" and "above") or (side == "BOTTOM" and "below") or ("to the " .. arg .. " of")) .. " the nameplate.")
     elseif cmd == "platestatus" then
         ns:PlateStatus()
     elseif cmd == "minimap" then

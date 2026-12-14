@@ -176,7 +176,8 @@ local function ApplyGroup(group)
         group:SetScale(UIParent:GetEffectiveScale())
     end
 
-    -- Only chosen abilities get a button, packed together and centered under the nameplate.
+    -- Only chosen abilities get a button, packed together in a row on the chosen side of
+    -- the nameplate. Slot 1 is nearest the nameplate, so on the left the row runs right to left.
     local size = layout.plateButtonSize
     local filled = {}
     for i = 1, layout.plateCount do
@@ -184,8 +185,17 @@ local function ApplyGroup(group)
             filled[#filled + 1] = i
         end
     end
+    local plate, offset, side = group:GetParent(), layout.plateOffset, layout.plateSide
     group:ClearAllPoints()
-    group:SetPoint("TOP", group:GetParent(), "BOTTOM", 0, -layout.plateOffset)
+    if side == "TOP" then
+        group:SetPoint("BOTTOM", plate, "TOP", 0, offset)
+    elseif side == "LEFT" then
+        group:SetPoint("RIGHT", plate, "LEFT", -offset, 0)
+    elseif side == "RIGHT" then
+        group:SetPoint("LEFT", plate, "RIGHT", offset, 0)
+    else -- BOTTOM
+        group:SetPoint("TOP", plate, "BOTTOM", 0, -offset)
+    end
     group:SetSize(#filled * size + (#filled - 1) * GAP, size)
 
     for n, btn in ipairs(group.buttons) do
@@ -197,7 +207,11 @@ local function ApplyGroup(group)
             btn:SetAttribute("ab-action", ActionText(slot))
             btn:ClearAllPoints()
             btn:SetSize(size, size)
-            btn:SetPoint("LEFT", group, "LEFT", (n - 1) * (size + GAP), 0)
+            if side == "LEFT" then
+                btn:SetPoint("RIGHT", group, "RIGHT", -(n - 1) * (size + GAP), 0)
+            else
+                btn:SetPoint("LEFT", group, "LEFT", (n - 1) * (size + GAP), 0)
+            end
             ns:StyleCountdown(btn, size)
             btn:Show()
         else

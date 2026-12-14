@@ -38,7 +38,8 @@ ns.defaults = {
         plateButtons = false, -- second set of abilities on enemy nameplates (target + use)
         plateCount = 3, -- how many nameplate abilities
         plateButtonSize = 24,
-        plateOffset = 0, -- distance below the nameplate (negative = higher)
+        plateSide = "BOTTOM", -- where on the nameplate: BOTTOM, TOP, LEFT or RIGHT
+        plateOffset = 0, -- distance from the nameplate (negative = closer / overlapping)
         tooltips = false, -- ability tooltips while locked (always shown while unlocked)
         powerBar = true, -- thin rage/energy/mana bar above the buttons
         powerHeight = 12, -- 8 or more fits the number

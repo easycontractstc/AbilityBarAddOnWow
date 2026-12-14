@@ -206,9 +206,16 @@ local function CreateWindow()
     Header(left, "Nameplate abilities")
     Toggle(left, "Abilities on enemy nameplates", "plateButtons")
     Hint(left, "A second set (e.g. Charge, Intercept) under every enemy's nameplate. Clicking one targets that enemy and uses it. Choose them while unlocked: + slots appear under the enemy bar.", 52)
+    Header(left, "Position on the nameplate")
+    Choice(left, "plateSide", {
+        { text = "Below", value = "BOTTOM" },
+        { text = "Above", value = "TOP" },
+        { text = "Left", value = "LEFT" },
+        { text = "Right", value = "RIGHT" },
+    })
     Slider(left, "How many", "plateCount", 1, 6)
     Slider(left, "Button size", "plateButtonSize", 14, 48)
-    Slider(left, "Distance below the nameplate", "plateOffset", -40, 60)
+    Slider(left, "Distance from the nameplate", "plateOffset", -40, 60)
 
     -- Right column: sizes and display ------------------------------------------
     local right = Column(PADDING + COLUMN + GAP)
