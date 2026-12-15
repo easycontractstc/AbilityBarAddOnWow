@@ -91,7 +91,7 @@ cooldown timers, which can still display them.
 | `/abb side top\|bottom\|left\|right` | Which side of the enemy bar the buttons sit on |
 | `/abb size <16-80>` | Button size |
 | `/abb spacing <0-40>` | Space between buttons |
-| `/abb buttons <1-12>` | Number of buttons |
+| `/abb buttons <1-15>` | Number of buttons |
 | `/abb fade <0-100>` | Opacity of buttons on cooldown or unusable |
 | `/abb width <80-600>` / `height <8-40>` | Enemy bar size |
 | `/abb scale <50-200>` | Overall scale |

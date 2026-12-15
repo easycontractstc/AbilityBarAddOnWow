@@ -14,7 +14,7 @@ if version:find("@project%-version@") then
 end
 ns.version = version
 
-ns.MAX_BUTTONS = 12
+ns.MAX_BUTTONS = 15
 
 -- Account-wide settings. New keys added here are filled in for existing users on load.
 ns.defaults = {

@@ -18,7 +18,7 @@
 
 local _, ns = ...
 
-local ROW = 24
+local ROW = 22 -- compact rows: up to 15 abilities fit in the window
 local GCD_MAX = 1.5
 local GLOW = { 1, 0.82, 0.2 }
 
