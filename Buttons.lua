@@ -247,13 +247,17 @@ function ns:UpdateButton(btn)
     -- disappear completely ("Hide abilities while on cooldown"); the slot stays in place,
     -- because buttons can't move during combat.
     local fade = layout.fadeAlpha
-    local readyAlpha = usable and 1 or fade
+    -- With "Wait for rage" on, an ability that's only short on rage counts as next for the
+    -- glow, so it stays fully visible (its blue tint already says "waiting for rage");
+    -- otherwise a low opacity setting would leave the glow around an almost empty square.
+    local waitingForPower = noPower and layout.highlightWaitPower
+    local readyAlpha = (usable or waitingForPower) and 1 or fade
     local cooldownAlpha = layout.hideOnCooldown and 0 or fade
     -- Pop-in: invisible until the game says it's usable (Overpower after a dodge, Revenge
     -- after a block, Execute below 20%...), and while on cooldown. Short on rage still
-    -- shows it (faded), since it's lit up and just waiting for rage.
+    -- shows it, since it's lit up and just waiting for rage.
     if slot.popIn and layout.locked then
-        readyAlpha = usable and 1 or (noPower and fade or 0)
+        readyAlpha = (usable or waitingForPower) and 1 or (noPower and fade or 0)
         cooldownAlpha = 0
     end
     if btn.fadeDuration then
