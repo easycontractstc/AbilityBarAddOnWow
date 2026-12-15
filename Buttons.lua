@@ -199,8 +199,20 @@ function ns:UpdateButton(btn)
     -- Main bar: range to your target. Nameplate buttons: range to that nameplate's mob.
     local unit = btn.unit or "target"
     local usable, noPower, inRange = true, false, nil
+    btn.healthGate = nil
     if kind == "spell" then
         usable, noPower = C.IsSpellUsable(ref)
+        -- "Any stance" (AnyStance.lua): the game calls it unusable, most likely the stance;
+        -- use the ability's real conditions instead, since your macro switches stance.
+        if slot.anyStance and not usable and not noPower then
+            local name, _, spellID = C.GetSpellInfo(ref)
+            local ok, threshold = ns:AnyStanceUsable(name, spellID)
+            usable = ok
+            btn.healthGate = ok and threshold or nil -- Execute: only below 20% health
+            if usable and not ns:CanAffordSpell(ref) then
+                usable, noPower = false, true
+            end
+        end
         if UnitExists(unit) then
             inRange = C.IsSpellInRange(ref, unit)
         end
@@ -261,6 +273,11 @@ function ns:UpdateButton(btn)
         readyAlpha = (usable or waitingForPower) and 1 or (noPower and fade or 0)
         cooldownAlpha = 0
         gradual = false
+    end
+    -- Execute through "Any stance": only fully shown while the target is below the health
+    -- threshold (the value may be secret; the game applies it).
+    if btn.healthGate and usable then
+        readyAlpha = ns:HealthGateValue(btn.healthGate, 1, (slot.popIn and layout.locked) and 0 or fade)
     end
     if btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us. With

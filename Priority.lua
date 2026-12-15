@@ -91,10 +91,22 @@ function ns:CreatePriorityList(parent, x, y, width)
             ns:SwapSlots(i, i - 1)
         end)
 
+        -- Per ability: usable-looking and glowing on its real triggers in any stance (for
+        -- stance-dance macros: Overpower, Execute... from Defensive Stance).
+        row.anyStance = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.anyStance:SetSize(108, 20)
+        row.anyStance:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.anyStance:SetScript("OnClick", function()
+            local slot = ns.slots and ns.slots[i]
+            if not slot then return end
+            slot.anyStance = not slot.anyStance or nil
+            list:Refresh()
+        end)
+
         -- Per ability: invisible until usable (reactive abilities like Overpower, Revenge).
         row.popIn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.popIn:SetSize(100, 20)
-        row.popIn:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+        row.popIn:SetSize(92, 20)
+        row.popIn:SetPoint("RIGHT", row.anyStance, "LEFT", -4, 0)
         row.popIn:SetScript("OnClick", function()
             local slot = ns.slots and ns.slots[i]
             if not slot then return end
@@ -104,7 +116,7 @@ function ns:CreatePriorityList(parent, x, y, width)
 
         -- Per ability: only glow while your debuff from it is missing on the target (Rend...).
         row.missing = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.missing:SetSize(150, 20)
+        row.missing:SetSize(136, 20)
         row.missing:SetPoint("RIGHT", row.popIn, "LEFT", -4, 0)
         row.missing:SetScript("OnClick", function()
             local slot = ns.slots and ns.slots[i]
@@ -134,6 +146,8 @@ function ns:CreatePriorityList(parent, x, y, width)
                 row.missing:SetText("Only if missing: " .. ((slot and slot.whenMissing) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.popIn:SetEnabled(slot ~= nil)
                 row.popIn:SetText("Pop-in: " .. ((slot and slot.popIn) and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.anyStance:SetEnabled(slot ~= nil)
+                row.anyStance:SetText("Any stance: " .. ((slot and slot.anyStance) and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.up:SetEnabled(i > 1)
                 row.down:SetEnabled(i < count)
                 row:Show()
@@ -345,6 +359,11 @@ local function SlotState(btn, layout)
     if layout.highlightRange and btn.inRange == false then
         return "notready"
     end
+    -- Execute through "Any stance": ready only while the target is below the threshold
+    -- (hidden value; the game applies it). It has no cooldown of its own.
+    if btn.healthGate then
+        return "health"
+    end
     if btn.fadeDuration then
         return "cooldown"
     end
@@ -360,6 +379,8 @@ local function SetGate(frame, state, btn)
         frame:SetAlpha(1)
     elseif state == "ready" then
         frame:SetAlpha(0)
+    elseif state == "health" then
+        frame:SetAlpha(ns:HealthGateValue(btn.healthGate, 0, 1)) -- not low yet -> through
     else
         frame:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), 1, 0) -- on cooldown -> through
     end
@@ -371,6 +392,8 @@ local function SetOwn(frame, state, btn)
         frame:SetAlpha(1)
     elseif state == "notready" then
         frame:SetAlpha(0)
+    elseif state == "health" then
+        frame:SetAlpha(ns:HealthGateValue(btn.healthGate, 1, 0)) -- below threshold -> glow
     else
         frame:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), 0, 1) -- off cooldown -> glow
     end

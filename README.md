@@ -48,7 +48,13 @@ it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide ove
 in during combat (WoW freezes clickable buttons), so an ability on cooldown leaves its slot
 in place; "Hide abilities while on cooldown" makes it invisible meanwhile. Per ability, "Only if missing" makes
 it count only while your debuff from it (e.g. Rend) isn't on the target. "Pop-in"
-makes an ability invisible until the game says it's usable (Overpower, Revenge, Execute). The glow works even though the
+makes an ability invisible until the game says it's usable (Overpower, Revenge, Execute).
+
+**Any stance** (per ability, for your own stance-dance macros): the game reports
+stance-bound abilities as unusable in the wrong stance; with this on they're never greyed
+for the stance, and the glow/pop-in use the real trigger instead: Overpower for 5 s after
+the target dodges, Revenge for 5 s after you block/dodge/parry (or the game's proc glow),
+Execute while the target is below 20% health (hidden in combat; the game applies it). The glow works even though the
 game hides cooldowns from add-ons in combat: each glow sits in a chain of frames whose
 opacity the game sets from the hidden cooldown state.
 
@@ -138,6 +144,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
 | `Priority.lua` | Priority list (Priority tab), next-ability glow, debuff tracking |
 | `Interrupt.lua` | Red interrupt alert during interruptible enemy casts |
+| `AnyStance.lua` | "Any stance" option: reactive triggers, rage check, Execute health gate |
 | `Stance.lua` | Current stance/form icon beside the main buttons |
 | `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |

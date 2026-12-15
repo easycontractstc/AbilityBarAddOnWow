@@ -15,6 +15,7 @@ EnemyBar.lua
 Buttons.lua
 Priority.lua
 Interrupt.lua
+AnyStance.lua
 PowerBar.lua
 Stance.lua
 PlateButtons.lua
