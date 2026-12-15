@@ -147,17 +147,31 @@ end
 
 -- Abilities for the active spec ---------------------------------------------
 
+-- Per spec: bar templates (PvE, Dungeon, PvP...), each with its own main-bar abilities,
+-- plus the nameplate abilities (shared by all templates).
 local function SpecRecord()
     local key = ns.C.GetSpecKey()
     local specs = ns.charDB.specs
-    specs[key] = specs[key] or {}
-    specs[key].slots = specs[key].slots or {} -- main bar
-    specs[key].plateSlots = specs[key].plateSlots or {} -- nameplate abilities
-    return specs[key]
+    local rec = specs[key] or {}
+    specs[key] = rec
+    rec.plateSlots = rec.plateSlots or {} -- nameplate abilities
+    if not rec.templates then
+        -- First run with templates: the existing bar becomes "PvE".
+        rec.templates = { { name = "PvE", slots = rec.slots or {} } }
+        rec.active = 1
+        rec.slots = nil
+    end
+    if not rec.templates[rec.active or 1] then
+        rec.active = 1
+    end
+    return rec
 end
+ns.SpecRecord = SpecRecord
 
+-- The active template's main-bar abilities.
 function ns:GetSlots()
-    return SpecRecord().slots
+    local rec = SpecRecord()
+    return rec.templates[rec.active].slots
 end
 
 function ns:GetPlateSlots()
@@ -207,6 +221,7 @@ function ns:ADDON_LOADED(loadedName)
     self:CreateHighlights()
     self:CreateDebuffTracking()
     self:CreateAnyStanceTracking()
+    self:CreateTemplateTab()
     self:CreatePowerBar()
     self:CreateStanceIcon()
     self:CreatePlateButtons()

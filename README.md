@@ -31,7 +31,14 @@ attached to it. It appears when you target an enemy.
    character and per spec.
 
 **Settings window:** left-click the minimap button, type `/abb`, or open
-Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate.
+Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate, Templates.
+
+**Bar templates** (Templates tab): keep several main-bar setups per spec, e.g. PvE,
+Dungeon, PvP, each with its own abilities, order and per-ability switches. Create one as a
+copy of the current bar or empty, rename, delete. A small tab above the left end of the
+bar switches templates **even in combat** (left-click next, right-click previous): its
+secure script rewrites what the buttons cast, which WoW allows for secure click scripts.
+Nameplate abilities are shared by all templates.
 
 **Interrupt alert.** While your target casts something interruptible, any interrupt on the
 bar or the nameplate buttons that's ready (Pummel, Shield Bash, Kick, Counterspell, or any
@@ -144,6 +151,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
 | `Priority.lua` | Priority list (Priority tab), next-ability glow, debuff tracking |
 | `Interrupt.lua` | Red interrupt alert during interruptible enemy casts |
+| `Templates.lua` | Bar templates and the in-combat template tab |
 | `AnyStance.lua` | "Any stance" option: reactive triggers, rage check, Execute health gate |
 | `Stance.lua` | Current stance/form icon beside the main buttons |
 | `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |

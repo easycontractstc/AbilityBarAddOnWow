@@ -13,6 +13,7 @@ local GAP = 24 -- space between columns
 local PADDING = 20
 local WIDTH = PADDING * 2 + COLUMN * 2 + GAP
 local TOP = -76 -- where tab content starts (below the title and tab buttons)
+local TAB_COUNT = 5
 
 local window
 local controls = { sliders = {}, toggles = {}, choices = {}, refreshers = {} }
@@ -178,7 +179,7 @@ local function AddTab(name)
     page:SetAllPoints()
     page:Hide()
 
-    local width = math.floor((WIDTH - 2 * PADDING - 3 * 4) / 4)
+    local width = math.floor((WIDTH - 2 * PADDING - (TAB_COUNT - 1) * 4) / TAB_COUNT)
     local button = Button(window, name, width, function()
         SelectTab(index)
     end)
@@ -301,6 +302,78 @@ local function BuildNameplate(page)
     return math.min(left.y, right.y)
 end
 
+local function BuildTemplates(page)
+    local left = Column(page, PADDING)
+    Header(left, "Bar templates (for this spec)")
+    Hint(left, "Each template has its own main-bar abilities, order and per-ability switches. Switch in game with the small tab above the left end of the bar: left-click next, right-click previous. It works in combat. Nameplate abilities are shared by all templates.", 64)
+
+    local rows = {}
+    for n = 1, 5 do
+        local y = left.y
+        local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+        box:SetSize(150, 20)
+        box:SetPoint("TOPLEFT", left.x + 6, y)
+        box:SetAutoFocus(false)
+        box:SetMaxLetters(24)
+        box:SetScript("OnEnterPressed", function(self)
+            ns:RenameTemplate(n, self:GetText())
+            self:ClearFocus()
+        end)
+        box:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            ns:RefreshOptions()
+        end)
+        box:SetScript("OnEditFocusLost", function(self)
+            ns:RenameTemplate(n, self:GetText())
+        end)
+
+        local use = Button(page, "Use", 64, function()
+            ns:UseTemplate(n)
+        end)
+        use:SetPoint("TOPLEFT", left.x + 164, y + 1)
+
+        local delete = Button(page, "Delete", 64, function()
+            local templates = ns:Templates()
+            if templates[n] then
+                StaticPopup_Show("ABILITYBAR_DELETE_TEMPLATE", templates[n].name, nil, n)
+            end
+        end)
+        delete:SetPoint("TOPLEFT", left.x + 232, y + 1)
+
+        rows[n] = { box = box, use = use, delete = delete }
+        left.y = left.y - 26
+    end
+
+    left.y = left.y - 6
+    ColumnButton(left, "New template (copy of the current one)", nil, function()
+        ns:NewTemplate(true)
+    end)
+    ColumnButton(left, "New template (empty)", nil, function()
+        ns:NewTemplate(false)
+    end)
+
+    table.insert(controls.refreshers, {
+        Refresh = function()
+            local templates, active = ns:Templates()
+            for n, row in ipairs(rows) do
+                local template = templates[n]
+                if template then
+                    if not row.box:HasFocus() then
+                        row.box:SetText(template.name)
+                    end
+                    row.use:SetText(n == active and "Active" or "Use")
+                    row.use:SetEnabled(n ~= active)
+                    row.delete:SetEnabled(#templates > 1)
+                    row.box:Show(); row.use:Show(); row.delete:Show()
+                else
+                    row.box:Hide(); row.use:Hide(); row.delete:Hide()
+                end
+            end
+        end,
+    })
+    return left.y
+end
+
 -- Window -------------------------------------------------------------------
 
 local function CreateWindow()
@@ -338,6 +411,7 @@ local function CreateWindow()
         { "Appearance", BuildAppearance },
         { "Priority", BuildPriority },
         { "Nameplate", BuildNameplate },
+        { "Templates", BuildTemplates },
     }) do
         lowest = math.min(lowest, build[2](AddTab(build[1])))
     end
@@ -349,6 +423,18 @@ local function CreateWindow()
     end)
     SelectTab(1)
 end
+
+StaticPopupDialogs["ABILITYBAR_DELETE_TEMPLATE"] = {
+    text = "Delete the bar template \"%s\"?",
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(_, index)
+        ns:DeleteTemplate(index)
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
 
 StaticPopupDialogs["ABILITYBAR_CLEAR"] = {
     text = "Remove all abilities from AbilityBar for this spec (main bar and nameplate abilities)?",

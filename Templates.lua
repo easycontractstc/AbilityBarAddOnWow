@@ -1,0 +1,217 @@
+-- AbilityBarAddOnWow: Templates
+-- Bar templates (PvE, Dungeon, PvP...): each holds its own main-bar abilities, order and
+-- per-ability switches. A small tab button on the bar switches between them, even in
+-- combat. Nameplate abilities are shared by all templates.
+--
+-- How switching works with WoW's combat rules:
+--   * Normal add-on code can't change what a button casts during combat, but a secure
+--     script started by a click on a secure button can (bar paging works this way).
+--   * Out of combat the add-on stores every template's abilities on the tab button as
+--     attributes ("t2-5-type" = "spell", "t2-5-value" = "Revenge"...).
+--   * Clicking the tab runs a secure script that copies the next template's abilities onto
+--     the main buttons and shows or hides empty slots. Left-click = next, right-click =
+--     previous.
+--   * The rest of the add-on (icons, cooldowns, glow, settings) follows when the tab's
+--     "active" attribute changes.
+
+local _, ns = ...
+
+local MAX_TEMPLATES = 5
+local TAB_NAME = "AbilityBarTemplateTab"
+
+local tab
+
+local SWITCH_SCRIPT = [=[
+    local count = self:GetAttribute("count") or 1
+    if count < 2 then return end
+    local active = self:GetAttribute("active") or 1
+    if button == "RightButton" then active = active - 1 else active = active + 1 end
+    if active > count then active = 1 elseif active < 1 then active = count end
+    local locked = self:GetAttribute("locked")
+    local num = self:GetAttribute("num") or 0
+    for i = 1, ]=] .. ns.MAX_BUTTONS .. [=[ do
+        local b = self:GetFrameRef("b" .. i)
+        if b then
+            local kind = self:GetAttribute("t" .. active .. "-" .. i .. "-type")
+            local value = self:GetAttribute("t" .. active .. "-" .. i .. "-value")
+            b:SetAttribute("type", kind)
+            b:SetAttribute("spell", kind == "spell" and value or nil)
+            b:SetAttribute("macro", kind == "macro" and value or nil)
+            b:SetAttribute("item", kind == "item" and value or nil)
+            if i <= num and (kind or not locked) then b:Show() else b:Hide() end
+        end
+    end
+    self:SetAttribute("active", active)
+]=]
+
+-- What a slot casts, as the (type, value) the secure buttons use.
+local function SlotAction(slot)
+    if not slot then return nil, nil end
+    if slot.kind == "spell" then
+        return "spell", slot.name or slot.id
+    elseif slot.kind == "macro" then
+        return "macro", slot.name
+    elseif slot.kind == "item" then
+        return "item", "item:" .. slot.id
+    end
+end
+
+local function ShortName(name)
+    name = name or "?"
+    return #name > 7 and (name:sub(1, 6) .. ".") or name
+end
+
+-- Keeping the add-on in step ----------------------------------------------------------
+
+-- Writes every template onto the tab button for the secure switch. Out of combat only
+-- (called by the layout).
+function ns:SyncTemplates(layout)
+    if not tab then return end
+    local rec = ns.SpecRecord()
+    tab:SetAttribute("count", #rec.templates)
+    tab:SetAttribute("locked", layout.locked and true or false)
+    tab:SetAttribute("num", layout.numButtons)
+    for n = 1, MAX_TEMPLATES do
+        local template = rec.templates[n]
+        for i = 1, ns.MAX_BUTTONS do
+            local kind, value = SlotAction(template and template.slots[i])
+            tab:SetAttribute("t" .. n .. "-" .. i .. "-type", kind)
+            tab:SetAttribute("t" .. n .. "-" .. i .. "-value", value)
+        end
+    end
+    tab.syncing = true
+    tab:SetAttribute("active", rec.active)
+    tab.syncing = false
+
+    tab.label:SetText(ShortName(rec.templates[rec.active].name))
+    tab:ClearAllPoints()
+    tab:SetPoint("BOTTOMRIGHT", ns.holder, "TOPLEFT", -4, 2)
+    if #rec.templates > 1 then tab:Show() else tab:Hide() end
+end
+
+-- The secure switch changed the active template: follow it.
+local function OnSwitched(active)
+    local rec = ns.SpecRecord()
+    if not rec.templates[active] or active == rec.active then return end
+    rec.active = active
+    ns.slots = rec.templates[active].slots
+    for i, btn in ipairs(ns.buttons) do
+        btn.slot = ns.slots[i]
+    end
+    tab.label:SetText(ShortName(rec.templates[active].name))
+    ns:UpdateCooldowns()
+    ns:UpdateButtons()
+    ns:RefreshOptions()
+    if not InCombatLockdown() then
+        ns:ApplyLayout()
+    end
+end
+
+-- Template actions (settings window; out of combat) ------------------------------------
+
+local function OutOfCombat()
+    if InCombatLockdown() then
+        ns.Print("Templates can't be edited during combat (switching with the tab button works).")
+        return false
+    end
+    return true
+end
+
+function ns:Templates()
+    local rec = ns.SpecRecord()
+    return rec.templates, rec.active, MAX_TEMPLATES
+end
+
+function ns:UseTemplate(n)
+    if not OutOfCombat() then return end
+    local rec = ns.SpecRecord()
+    if not rec.templates[n] then return end
+    rec.active = n
+    ns:RefreshSlots()
+end
+
+function ns:NewTemplate(copyActive)
+    if not OutOfCombat() then return end
+    local rec = ns.SpecRecord()
+    if #rec.templates >= MAX_TEMPLATES then
+        ns.Print(("You can have up to %d templates."):format(MAX_TEMPLATES))
+        return
+    end
+    local slots = copyActive and ns.DeepCopy(rec.templates[rec.active].slots) or {}
+    table.insert(rec.templates, { name = "Template " .. (#rec.templates + 1), slots = slots })
+    rec.active = #rec.templates
+    ns:RefreshSlots()
+end
+
+function ns:DeleteTemplate(n)
+    if not OutOfCombat() then return end
+    local rec = ns.SpecRecord()
+    if #rec.templates <= 1 or not rec.templates[n] then return end
+    table.remove(rec.templates, n)
+    if rec.active >= n then
+        rec.active = math.max(1, rec.active - 1)
+    end
+    ns:RefreshSlots()
+end
+
+function ns:RenameTemplate(n, name)
+    local rec = ns.SpecRecord()
+    name = name and name:match("^%s*(.-)%s*$")
+    if not rec.templates[n] or not name or name == "" then return end
+    rec.templates[n].name = name
+    if not InCombatLockdown() then
+        ns:ApplyLayout()
+    end
+    ns:RefreshOptions()
+end
+
+-- Creation -------------------------------------------------------------------------------
+
+function ns:CreateTemplateTab()
+    tab = CreateFrame("Button", TAB_NAME, ns.root, "SecureHandlerClickTemplate")
+    tab:SetSize(46, 14)
+    tab:RegisterForClicks("AnyUp")
+
+    local border = tab:CreateTexture(nil, "BACKGROUND")
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    border:SetColorTexture(0.85, 0.7, 0.2, 0.9)
+    local inner = tab:CreateTexture(nil, "BORDER")
+    inner:SetAllPoints()
+    inner:SetColorTexture(0.08, 0.08, 0.08, 0.95)
+    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+
+    tab.label = tab:CreateFontString(nil, "OVERLAY")
+    tab.label:SetPoint("CENTER", 0, 0)
+    tab.label:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+
+    for i, btn in ipairs(ns.buttons) do
+        SecureHandlerSetFrameRef(tab, "b" .. i, btn)
+    end
+    tab:SetAttribute("_onclick", SWITCH_SCRIPT)
+
+    tab:HookScript("OnAttributeChanged", function(self, name, value)
+        if name == "active" and not self.syncing then
+            OnSwitched(value)
+        end
+    end)
+
+    tab:SetScript("OnEnter", function(self)
+        if GameTooltip_SetDefaultAnchor then
+            GameTooltip_SetDefaultAnchor(GameTooltip, self)
+        else
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        end
+        GameTooltip:SetText("Bar templates")
+        local templates, active = ns:Templates()
+        for n, template in ipairs(templates) do
+            GameTooltip:AddLine((n == active and "> " or "   ") .. template.name, n == active and 1 or 0.7, n == active and 0.82 or 0.7, n == active and 0 or 0.7)
+        end
+        GameTooltip:AddLine("Left-click: next   Right-click: previous (works in combat)", 0.5, 0.8, 1, true)
+        GameTooltip:Show()
+    end)
+    tab:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end)
+    tab:Hide()
+end
