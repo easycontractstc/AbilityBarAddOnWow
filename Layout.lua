@@ -9,14 +9,17 @@ local function SetShown(frame, shown)
 end
 
 -- When the bar is visible. These conditions are checked by the game itself, so they keep
--- working during combat.
+-- working during combat. "linger" = your target just died: the bar stays a few seconds
+-- (see the linger timer in EnemyBar.lua) instead of vanishing at the kill.
 local function VisibilityCondition(layout)
     if not layout.locked then
         return "show" -- always visible while you set it up
-    elseif layout.showOn == "any" then
-        return "[@target,exists,nodead] show; hide"
     end
-    return "[@target,harm,nodead] show; hide"
+    local alive = (layout.showOn == "any") and "[@target,exists,nodead] show" or "[@target,harm,nodead] show"
+    if (layout.lingerTime or 0) > 0 then
+        return alive .. "; [@target,exists,dead] linger; hide"
+    end
+    return alive .. "; hide"
 end
 
 local function DoLayout()
@@ -82,7 +85,7 @@ local function DoLayout()
     ns:LayoutPlateSetup(layout)
     ns:RefreshPlateGroups()
 
-    RegisterStateDriver(root, "visibility", VisibilityCondition(layout))
+    RegisterStateDriver(root, "abvis", VisibilityCondition(layout))
 
     ns:UpdateHealth()
     ns:UpdateCast()

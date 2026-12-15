@@ -210,6 +210,7 @@ local function BuildGeneral(page)
         { text = "Enemies", value = "hostile" },
         { text = "Any target", value = "any" },
     })
+    Slider(left, "Keep the bar after a kill (seconds)", "lingerTime", 0, 15)
 
     local right = Column(page, PADDING + COLUMN + GAP)
     Header(right, "Bar")
@@ -269,6 +270,7 @@ local function BuildPriority(page)
     Toggle(left, "Glow on the highest-priority ready ability", "highlight")
     Toggle(left, "Out of range counts as not ready", "highlightRange")
     Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+    Toggle(left, "Red glow on ready interrupts during enemy casts", "interruptAlert")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     right.y = below

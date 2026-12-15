@@ -22,6 +22,7 @@ local NUMBERS = {
     powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
     platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
     platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
+    linger = { key = "lingerTime", min = 0, max = 15, label = "Seconds the bar stays after a kill" },
 }
 
 -- On/off settings: command -> layout key and label.
@@ -36,6 +37,7 @@ local TOGGLES = {
     waitrage = { key = "highlightWaitPower", label = "Glow waits for rage (doesn't skip to cheaper abilities)" },
     hidecd = { key = "hideOnCooldown", label = "Hide abilities while on cooldown" },
     fadein = { key = "cooldownFadeIn", label = "Cooldown icons fade back in gradually" },
+    interrupt = { key = "interruptAlert", label = "Red glow on ready interrupts during enemy casts" },
 }
 
 local function ShowValue(spec)
@@ -100,6 +102,8 @@ local function Help()
     Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
+    Print(("  /abb linger <0-15>  [%s]  seconds the bar stays after a kill   /abb interrupt on|off  [%s]  interrupt alert"):format(
+        ShowValue(NUMBERS.linger), layout.interruptAlert and "on" or "off"))
     Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
     Print(("  /abb glow on|off  [%s]   /abb glowrange on|off  [%s]   /abb waitrage on|off  [%s]  (order: Priority tab)"):format(

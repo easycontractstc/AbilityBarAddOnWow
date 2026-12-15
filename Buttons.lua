@@ -306,6 +306,7 @@ function ns:UpdateButtons()
     for _, btn in ipairs(ns.buttons) do
         if btn:IsVisible() then
             ns:UpdateButton(btn)
+            ns:UpdateInterruptAlert(btn)
         end
     end
     if ns.UpdateHighlights then
@@ -510,6 +511,7 @@ local function CreateButton(index)
     btn:SetID(index)
     btn:RegisterForDrag("LeftButton")
     ns:DecorateButton(btn)
+    ns:AttachInterruptAlert(btn)
 
     btn:SetScript("OnEnter", OnEnter)
     btn:SetScript("OnLeave", OnLeave)

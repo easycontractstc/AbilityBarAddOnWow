@@ -375,6 +375,7 @@ local function SetOwn(frame, state, btn)
         frame:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), 0, 1) -- off cooldown -> glow
     end
 end
+ns.SetOwn = SetOwn -- shared with the interrupt alert (Interrupt.lua)
 
 
 -- Called after every button update (about 10 times a second while the bar is visible).

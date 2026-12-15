@@ -50,6 +50,8 @@ ns.defaults = {
         highlightWaitPower = true, -- glow waits for rage on your top ability (doesn't skip ahead)
         hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
         cooldownFadeIn = true, -- faded cooldown icons fill back in as the cooldown runs out
+        lingerTime = 8, -- seconds the bar stays after your target dies (0 = hide at once)
+        interruptAlert = true, -- red glow on ready interrupts while the target casts
     },
     minimap = {
         hide = false,

@@ -168,6 +168,7 @@ local function StartCastModern(channel)
     cast.text:SetText(displayName)
     cast.time:SetText("")
     ColorCast(notInterruptible)
+    cast.notInterruptible = notInterruptible -- may be secret: only handed back to the game
     cast.modern = true
     cast.active = true
     cast:Show()
@@ -203,6 +204,7 @@ function ns:StartCast(channel)
     cast.icon:SetTexture(icon)
     cast.text:SetText(name or text)
     ColorCast(notInterruptible)
+    cast.notInterruptible = notInterruptible -- may be secret: only handed back to the game
     cast.active = true
     cast:Show()
 end
@@ -305,6 +307,34 @@ function ns:CreateEnemyBar()
         ns:SavePosition()
     end)
     ns.root = root
+
+    -- Visibility (state set by the game from conditions, see Layout.lua): "show" and
+    -- "linger" (target just died) show the bar, "hide" hides it. Runs securely, so it works
+    -- in combat.
+    root:SetAttribute("_onstate-abvis", [=[
+        if newstate == "hide" then
+            self:Hide()
+        else
+            self:Show()
+        end
+    ]=])
+
+    -- Linger: a few seconds after your target dies, hide the bar. Hiding is only allowed out
+    -- of combat, so if you're still fighting it waits for combat to end (or you target
+    -- something else first, which shows it normally).
+    root:HookScript("OnAttributeChanged", function(self, name, value)
+        if name ~= "state-abvis" or value ~= "linger" then return end
+        local token = {}
+        self.lingerToken = token
+        C_Timer.After(ns.db.layout.lingerTime or 8, function()
+            if self.lingerToken ~= token then return end -- a newer kill restarted the timer
+            ns:RunOutOfCombat("linger", function()
+                if self:GetAttribute("state-abvis") == "linger" then
+                    self:Hide()
+                end
+            end)
+        end)
+    end)
 
     -- While unlocked, hovering the grey bar explains setup mode (instead of a label in the way).
     root:SetScript("OnEnter", function(self)

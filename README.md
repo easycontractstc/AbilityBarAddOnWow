@@ -33,6 +33,13 @@ attached to it. It appears when you target an enemy.
 **Settings window:** left-click the minimap button, type `/abb`, or open
 Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate.
 
+**Interrupt alert.** While your target casts something interruptible, any interrupt on the
+bar or the nameplate buttons that's ready (Pummel, Shield Bash, Kick, Counterspell, or any
+spell whose description mentions interrupting; macros count via `#showtooltip`) gets a
+pulsing red glow.
+
+**After a kill** the bar stays for a few seconds (default 8) instead of vanishing.
+
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities
 (top = most important; the order is also the left-to-right order on the bar). During a
 fight the highest-priority ability that's ready (off cooldown, affordable, usable, in range)
@@ -87,6 +94,8 @@ cooldown timers, which can still display them.
 | `/abb glow on\|off` / `glowrange on\|off` | Gold glow on the highest-priority ready ability (order set in the Priority tab) |
 | `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
 | `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
+| `/abb linger <0-15>` | Seconds the bar stays after your target dies (default 8; 0 = hide at once) |
+| `/abb interrupt on\|off` | Red glow on ready interrupts while your target casts something interruptible |
 | `/abb fadein on\|off` | Faded cooldown icons fill back in gradually as the cooldown runs out (default on) |
 | `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
@@ -128,6 +137,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `Buttons.lua` | Clickable spell/macro/item buttons, drag and drop, cooldown and range display |
 | `PowerBar.lua` | Rage/energy/mana bar above the buttons |
 | `Priority.lua` | Priority list (Priority tab), next-ability glow, debuff tracking |
+| `Interrupt.lua` | Red interrupt alert during interruptible enemy casts |
 | `Stance.lua` | Current stance/form icon beside the main buttons |
 | `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
