@@ -87,6 +87,7 @@ cooldown timers, which can still display them.
 | `/abb glow on\|off` / `glowrange on\|off` | Gold glow on the highest-priority ready ability (order set in the Priority tab) |
 | `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
 | `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
+| `/abb fadein on\|off` | Faded cooldown icons fill back in gradually as the cooldown runs out (default on) |
 | `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |

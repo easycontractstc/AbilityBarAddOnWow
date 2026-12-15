@@ -256,18 +256,50 @@ function ns:UpdateButton(btn)
     -- Pop-in: invisible until the game says it's usable (Overpower after a dodge, Revenge
     -- after a block, Execute below 20%...), and while on cooldown. Short on rage still
     -- shows it, since it's lit up and just waiting for rage.
+    local gradual = layout.cooldownFadeIn and not layout.hideOnCooldown
     if slot.popIn and layout.locked then
         readyAlpha = (usable or waitingForPower) and 1 or (noPower and fade or 0)
         cooldownAlpha = 0
+        gradual = false
     end
     if btn.fadeDuration then
-        -- IsActive may be secret in combat; the game applies the right alpha for us.
-        btn:SetAlphaFromBoolean(btn.fadeDuration:IsActive(), cooldownAlpha, readyAlpha)
+        -- IsActive may be secret in combat; the game applies the right alpha for us. With
+        -- the gradual fade-in, the on-cooldown opacity is the remaining share of the
+        -- cooldown run through a curve (100% left = faded, 0% left = fully visible); the
+        -- game only uses it while the cooldown runs, so ready icons are never affected.
+        local onCooldown = btn.fadeDuration:IsActive()
+        local curve = gradual and ns:CooldownFadeCurve(fade)
+        if curve then
+            cooldownAlpha = btn.fadeDuration:EvaluateRemainingPercent(curve)
+        end
+        btn:SetAlphaFromBoolean(onCooldown, cooldownAlpha, readyAlpha)
     elseif btn.cdDuration and btn.cdDuration > GCD_MAX and (btn.cdStart + btn.cdDuration) > GetTime() then
+        if gradual then
+            -- Plain numbers (items, older clients): same fade-in, worked out here.
+            local elapsed = (GetTime() - btn.cdStart) / btn.cdDuration
+            cooldownAlpha = fade + (1 - fade) * math.min(1, math.max(0, elapsed))
+        end
         btn:SetAlpha(cooldownAlpha)
     else
         btn:SetAlpha(readyAlpha)
     end
+end
+
+-- Curve for the gradual fade-in: remaining share of the cooldown (0..1) -> opacity
+-- (1 when done, the faded opacity at the start). Rebuilt when the opacity setting changes.
+local fadeCurve, fadeCurveFor
+function ns:CooldownFadeCurve(fade)
+    if fadeCurve and fadeCurveFor == fade then
+        return fadeCurve
+    end
+    if not (C_CurveUtil and C_CurveUtil.CreateCurve) then
+        return nil
+    end
+    fadeCurve = C_CurveUtil.CreateCurve()
+    fadeCurve:AddPoint(0, 1)
+    fadeCurve:AddPoint(1, fade)
+    fadeCurveFor = fade
+    return fadeCurve
 end
 
 function ns:UpdateButtons()
