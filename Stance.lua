@@ -1,37 +1,38 @@
 -- AbilityBarAddOnWow: Stance
 -- Shows your current stance (warrior), form (druid) or similar, each part switchable in
 -- settings (General tab):
---   * stance icon   - small icon + name at the left end of the button row
---   * bar frame     - the enemy bar's border in the stance's color
---   * power outline - an outline around the rage/energy/mana bar in the stance's color
---   * indicator     - icon + colored name that stays on screen even when the bar is hidden;
---                     drag it while the bar is unlocked
+--   * stance icon   - small icon at the left end of the button row, rimmed in the color
+--   * bar frame     - a colored rim hugging the enemy health bar
+--   * power outline - a colored rim hugging the rage/energy/mana bar
+--   * indicator     - round icon with a colored ring and the stance name, on screen even
+--                     when the bar is hidden; drag it while the bar is unlocked
 -- Warrior colors: Battle = yellow, Defensive = blue, Berserker = red.
 -- All display-only, so everything updates freely in combat.
 
 local _, ns = ...
 
 local GAP = 4
-local BORDER = 2
+local RING = 2 -- width of the colored ring around the indicator
+local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local COLORS = {
-    ["Battle Stance"] = { 1, 0.82, 0 }, -- yellow
-    ["Defensive Stance"] = { 0.25, 0.55, 1 }, -- blue
-    ["Berserker Stance"] = { 1, 0.15, 0.1 }, -- red
-    ["Bear Form"] = { 0.65, 0.45, 0.2 },
-    ["Dire Bear Form"] = { 0.65, 0.45, 0.2 },
+    ["Battle Stance"] = { 1, 0.8, 0.1 }, -- yellow
+    ["Defensive Stance"] = { 0.3, 0.6, 1 }, -- blue
+    ["Berserker Stance"] = { 1, 0.2, 0.15 }, -- red
+    ["Bear Form"] = { 0.75, 0.5, 0.25 },
+    ["Dire Bear Form"] = { 0.75, 0.5, 0.25 },
     ["Cat Form"] = { 1, 0.75, 0.2 },
-    ["Travel Form"] = { 0.4, 0.8, 0.4 },
-    ["Aquatic Form"] = { 0.3, 0.7, 0.9 },
-    ["Moonkin Form"] = { 0.55, 0.55, 1 },
-    ["Stealth"] = { 0.6, 0.3, 0.8 },
-    ["Shadowform"] = { 0.55, 0.2, 0.75 },
+    ["Travel Form"] = { 0.45, 0.85, 0.45 },
+    ["Aquatic Form"] = { 0.35, 0.75, 0.95 },
+    ["Moonkin Form"] = { 0.6, 0.6, 1 },
+    ["Stealth"] = { 0.7, 0.4, 0.9 },
+    ["Shadowform"] = { 0.65, 0.3, 0.85 },
 }
 local DEFAULT_COLOR = { 0.8, 0.8, 0.8 }
 
 local icon -- small icon beside the buttons
-local barBorder -- frame around the enemy bar
-local powerBorder -- outline around the power bar
+local barRim -- rim around the enemy health bar
+local powerRim -- rim around the power bar
 local indicator -- always-on, movable
 
 -- Icon, name and color of the active stance/form, or nil.
@@ -52,37 +53,50 @@ local function ShortName(name)
     return name and (name:match("^(%S+) Stance$") or name) or ""
 end
 
--- Four edge textures around `anchor`, `offset` pixels outside it.
-local function CreateBorder(parent, anchor, offset)
-    local border = CreateFrame("Frame", nil, parent)
-    border:SetPoint("TOPLEFT", anchor, "TOPLEFT", -offset, offset)
-    border:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", offset, -offset)
-    border:SetFrameLevel(anchor:GetFrameLevel() + 3)
-    border.edges = {}
-    for _, edge in ipairs({
-        { "TOPLEFT", "TOPRIGHT", nil, BORDER },
-        { "BOTTOMLEFT", "BOTTOMRIGHT", nil, BORDER },
-        { "TOPLEFT", "BOTTOMLEFT", BORDER, nil },
-        { "TOPRIGHT", "BOTTOMRIGHT", BORDER, nil },
-    }) do
-        local tex = border:CreateTexture(nil, "OVERLAY")
-        tex:SetPoint(edge[1])
-        tex:SetPoint(edge[2])
-        if edge[3] then tex:SetWidth(edge[3]) end
-        if edge[4] then tex:SetHeight(edge[4]) end
-        border.edges[#border.edges + 1] = tex
-    end
-    function border:SetColor(color)
-        for _, tex in ipairs(self.edges) do
-            tex:SetColorTexture(color[1], color[2], color[3], 1)
-        end
-    end
-    border:Hide()
-    return border
+-- Label text a bit lighter than the stance color, so it reads on dark backgrounds.
+local function Lighter(color)
+    return color[1] + (1 - color[1]) * 0.35, color[2] + (1 - color[2]) * 0.35, color[3] + (1 - color[3]) * 0.35
 end
 
-local function SetShown(frame, shown)
-    if shown then frame:Show() else frame:Hide() end
+-- A solid colored rim hugging `frame`, with a thin dark line outside it for contrast.
+-- Drawn behind the frame's own content (lowest background sublevels), so it shows only
+-- around the edge. The frames it's used on already have a 1px black rim, which the color
+-- covers. Hidden together with the frame.
+local function CreateRim(frame, thickness)
+    local outer = 1 + thickness
+    local dark = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    dark:SetPoint("TOPLEFT", -(outer + 1), outer + 1)
+    dark:SetPoint("BOTTOMRIGHT", outer + 1, -(outer + 1))
+    dark:SetColorTexture(0, 0, 0, 0.85)
+    local color = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    color:SetPoint("TOPLEFT", -outer, outer)
+    color:SetPoint("BOTTOMRIGHT", outer, -outer)
+    local inner = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    inner:SetPoint("TOPLEFT", -1, 1)
+    inner:SetPoint("BOTTOMRIGHT", 1, -1)
+    inner:SetColorTexture(0, 0, 0, 1) -- stops the color showing through the empty part of the bar
+
+    local rim = {}
+    function rim:SetColor(c)
+        color:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    function rim:SetShown(shown)
+        dark:SetShown(shown)
+        color:SetShown(shown)
+        inner:SetShown(shown)
+    end
+    rim:SetShown(false)
+    return rim
+end
+
+-- A texture clipped to a circle.
+local function Round(parent, layer, sublevel)
+    local tex = parent:CreateTexture(nil, layer, nil, sublevel)
+    local mask = parent:CreateMaskTexture()
+    mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(tex)
+    tex:AddMaskTexture(mask)
+    return tex
 end
 
 -- Updates every stance visual (stance change, settings change, layout).
@@ -94,28 +108,27 @@ function ns:UpdateStanceIcon()
     -- Icon beside the buttons.
     if layout.stanceIcon and texture then
         icon.icon:SetTexture(texture)
-        icon.label:SetText(ShortName(name))
-        icon.label:SetTextColor(color[1], color[2], color[3])
+        icon.rim:SetColor(color)
         icon:Show()
     else
         icon:Hide()
     end
 
-    -- Enemy bar frame and power bar outline.
+    -- Rims around the enemy health bar and the power bar.
     if texture then
-        barBorder:SetColor(color)
-        powerBorder:SetColor(color)
+        barRim:SetColor(color)
+        powerRim:SetColor(color)
     end
-    SetShown(barBorder, layout.stanceFrame and texture ~= nil)
-    SetShown(powerBorder, layout.stancePowerBorder and texture ~= nil)
+    barRim:SetShown(layout.stanceFrame and texture ~= nil)
+    powerRim:SetShown(layout.stancePowerBorder and texture ~= nil)
 
-    -- Always-on indicator (shown while unlocked too, so it can be placed).
+    -- Always-on indicator (also shown while unlocked with no stance, so it can be placed).
     if layout.stanceIndicator and (texture or not layout.locked) then
-        indicator.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
-        indicator.label:SetText(texture and ShortName(name) or "Stance")
         local c = color or DEFAULT_COLOR
-        indicator.label:SetTextColor(c[1], c[2], c[3])
-        indicator.frame:SetColor(c)
+        indicator.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+        indicator.ring:SetColorTexture(c[1], c[2], c[3], 1)
+        indicator.label:SetText(texture and ShortName(name) or "Stance")
+        indicator.label:SetTextColor(Lighter(c))
         indicator:Show()
     else
         indicator:Hide()
@@ -131,17 +144,22 @@ local function CreateIndicator()
     indicator:SetMovable(true)
     indicator:RegisterForDrag("LeftButton")
 
-    local bg = indicator:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.8)
-    indicator.icon = indicator:CreateTexture(nil, "ARTWORK")
-    indicator.icon:SetPoint("TOPLEFT", BORDER, -BORDER)
-    indicator.icon:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
+    -- Round: dark edge, colored ring, then the icon.
+    indicator.edge = Round(indicator, "BACKGROUND", 0)
+    indicator.edge:SetPoint("TOPLEFT", -1, 1)
+    indicator.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    indicator.edge:SetColorTexture(0, 0, 0, 0.9)
+    indicator.ring = Round(indicator, "BORDER", 0)
+    indicator.ring:SetAllPoints()
+    indicator.icon = Round(indicator, "ARTWORK", 0)
+    indicator.icon:SetPoint("TOPLEFT", RING, -RING)
+    indicator.icon:SetPoint("BOTTOMRIGHT", -RING, RING)
     indicator.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    indicator.frame = CreateBorder(indicator, indicator, 0)
-    indicator.frame:Show()
+
     indicator.label = indicator:CreateFontString(nil, "OVERLAY")
     indicator.label:SetPoint("TOP", indicator, "BOTTOM", 0, -2)
+    indicator.label:SetShadowColor(0, 0, 0, 1)
+    indicator.label:SetShadowOffset(1, -1)
 
     indicator:SetScript("OnDragStart", function(self)
         if not ns.db.layout.locked then self:StartMoving() end
@@ -171,19 +189,15 @@ end
 
 function ns:CreateStanceIcon()
     icon = CreateFrame("Frame", "AbilityBarStanceIcon", ns.holder)
-    local bg = icon:CreateTexture(nil, "BACKGROUND")
-    bg:SetPoint("TOPLEFT", -1, 1)
-    bg:SetPoint("BOTTOMRIGHT", 1, -1)
-    bg:SetColorTexture(0, 0, 0, 0.8)
     icon.icon = icon:CreateTexture(nil, "ARTWORK")
     icon.icon:SetAllPoints()
     icon.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    icon.label = icon:CreateFontString(nil, "OVERLAY")
-    icon.label:SetPoint("TOP", icon, "BOTTOM", 0, -1)
+    icon.rim = CreateRim(icon, 1)
+    icon.rim:SetShown(true)
     icon:Hide()
 
-    barBorder = CreateBorder(ns.root, ns.root, 3)
-    powerBorder = CreateBorder(ns.powerBar, ns.powerBar, 1)
+    barRim = CreateRim(ns.health, 2)
+    powerRim = CreateRim(ns.powerBar, 1)
     CreateIndicator()
 
     icon:SetScript("OnEvent", function()
@@ -199,15 +213,14 @@ function ns:LayoutStanceIcon(layout)
     local size = math.max(12, math.floor(layout.buttonSize * 0.75))
     icon:ClearAllPoints()
     icon:SetSize(size, size)
-    icon:SetPoint("RIGHT", ns.holder, "LEFT", -GAP, 0)
-    icon.label:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.32)), "OUTLINE")
+    icon:SetPoint("RIGHT", ns.holder, "LEFT", -GAP - 2, 0)
 
     local pos = layout.stanceIndicatorPos
     local indicatorSize = layout.stanceIndicatorSize
     indicator:ClearAllPoints()
     indicator:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
     indicator:SetSize(indicatorSize, indicatorSize)
-    indicator.label:SetFont(STANDARD_TEXT_FONT, math.max(9, math.floor(indicatorSize * 0.3)), "OUTLINE")
+    indicator.label:SetFont(STANDARD_TEXT_FONT, math.max(10, math.floor(indicatorSize * 0.34)), "OUTLINE")
     indicator:EnableMouse(not layout.locked) -- locked: never in the way of clicks
 
     ns:UpdateStanceIcon()

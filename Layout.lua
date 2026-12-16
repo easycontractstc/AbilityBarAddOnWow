@@ -33,7 +33,9 @@ local function DoLayout()
     root:SetScale(layout.scale)
     root:ClearAllPoints()
     root:SetPoint(layout.point, UIParent, layout.relPoint, layout.x, layout.y)
-    root:SetSize(layout.barWidth, layout.barHeight + 2 + layout.castHeight)
+    -- Extra room under the health bar for its stance-colored rim.
+    local castGap = layout.stanceFrame and 6 or 2
+    root:SetSize(layout.barWidth, layout.barHeight + castGap + layout.castHeight)
     root:EnableMouse(not layout.locked) -- locked: clicks pass through the enemy bar
 
     health:ClearAllPoints()
@@ -43,8 +45,8 @@ local function DoLayout()
 
     -- Cast bar under the health bar, with room on the left for the spell icon.
     cast:ClearAllPoints()
-    cast:SetPoint("TOPLEFT", health, "BOTTOMLEFT", layout.castHeight + 2, -2)
-    cast:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -2)
+    cast:SetPoint("TOPLEFT", health, "BOTTOMLEFT", layout.castHeight + 2, -castGap)
+    cast:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -castGap)
     cast:SetHeight(layout.castHeight)
     cast.icon:SetWidth(layout.castHeight)
 

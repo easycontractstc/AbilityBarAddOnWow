@@ -175,7 +175,7 @@ function ns:CreateTemplateTab()
     local border = tab:CreateTexture(nil, "BACKGROUND")
     border:SetPoint("TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", 1, -1)
-    border:SetColorTexture(0.85, 0.7, 0.2, 0.9)
+    border:SetColorTexture(0.45, 0.45, 0.45, 0.9) -- neutral grey, so it never reads as a stance color
     local inner = tab:CreateTexture(nil, "BORDER")
     inner:SetAllPoints()
     inner:SetColorTexture(0.08, 0.08, 0.08, 0.95)
