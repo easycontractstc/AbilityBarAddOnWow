@@ -4,8 +4,8 @@
 --   * stance icon   - small icon at the left end of the button row, rimmed in the color
 --   * bar frame     - a colored rim hugging the enemy health bar
 --   * power outline - a colored rim hugging the rage/energy/mana bar
---   * indicator     - round icon with a colored ring and the stance name, on screen even
---                     when the bar is hidden; drag it while the bar is unlocked
+--   * indicator     - round icon with a colored ring, on screen even when the bar is
+--                     hidden; drag it while the bar is unlocked
 -- Warrior colors: Battle = yellow, Defensive = blue, Berserker = red.
 -- All display-only, so everything updates freely in combat.
 
@@ -47,16 +47,6 @@ local function ActiveForm()
     end
 end
 ns.ActiveStance = ActiveForm
-
--- "Defensive Stance" -> "Defensive": short enough for small labels.
-local function ShortName(name)
-    return name and (name:match("^(%S+) Stance$") or name) or ""
-end
-
--- Label text a bit lighter than the stance color, so it reads on dark backgrounds.
-local function Lighter(color)
-    return color[1] + (1 - color[1]) * 0.35, color[2] + (1 - color[2]) * 0.35, color[3] + (1 - color[3]) * 0.35
-end
 
 -- A solid colored rim hugging `frame`, with a thin dark line outside it for contrast.
 -- Drawn behind the frame's own content (lowest background sublevels), so it shows only
@@ -103,7 +93,7 @@ end
 function ns:UpdateStanceIcon()
     if not icon then return end
     local layout = ns.db.layout
-    local texture, name, color = ActiveForm()
+    local texture, _, color = ActiveForm()
 
     -- Icon beside the buttons.
     if layout.stanceIcon and texture then
@@ -127,8 +117,6 @@ function ns:UpdateStanceIcon()
         local c = color or DEFAULT_COLOR
         indicator.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
         indicator.ring:SetColorTexture(c[1], c[2], c[3], 1)
-        indicator.label:SetText(texture and ShortName(name) or "Stance")
-        indicator.label:SetTextColor(Lighter(c))
         indicator:Show()
     else
         indicator:Hide()
@@ -155,11 +143,6 @@ local function CreateIndicator()
     indicator.icon:SetPoint("TOPLEFT", RING, -RING)
     indicator.icon:SetPoint("BOTTOMRIGHT", -RING, RING)
     indicator.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    indicator.label = indicator:CreateFontString(nil, "OVERLAY")
-    indicator.label:SetPoint("TOP", indicator, "BOTTOM", 0, -2)
-    indicator.label:SetShadowColor(0, 0, 0, 1)
-    indicator.label:SetShadowOffset(1, -1)
 
     indicator:SetScript("OnDragStart", function(self)
         if not ns.db.layout.locked then self:StartMoving() end
@@ -220,7 +203,6 @@ function ns:LayoutStanceIcon(layout)
     indicator:ClearAllPoints()
     indicator:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
     indicator:SetSize(indicatorSize, indicatorSize)
-    indicator.label:SetFont(STANDARD_TEXT_FONT, math.max(10, math.floor(indicatorSize * 0.34)), "OUTLINE")
     indicator:EnableMouse(not layout.locked) -- locked: never in the way of clicks
 
     ns:UpdateStanceIcon()

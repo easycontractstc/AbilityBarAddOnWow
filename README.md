@@ -90,7 +90,7 @@ mana, rage or energy. The enemy cast bar is orange when the cast can be interrup
 **Stance at a glance.** Your current stance is shown in its color (Battle yellow,
 Defensive blue, Berserker red; druid forms and others get their own colors): a frame
 around the enemy bar, an outline around the power bar, the icon beside the buttons, and an
-always-on indicator (icon plus colored name) that stays on screen even when the bar is hidden.
+always-on indicator (round icon with a colored ring) that stays on screen even when the bar is hidden.
 Unlock the bar to drag the indicator. Each is switchable in the settings window (General tab).
 
 **Nameplate abilities (optional).** A second, separate set of abilities (for a warrior,
