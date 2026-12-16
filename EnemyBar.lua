@@ -12,7 +12,19 @@ local _, ns = ...
 local C = ns.C
 
 local BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
+-- The enemy shown: your target, or (with the setting on) the game's "soft" enemy - the one
+-- it pre-selects as you approach and face it - while you have no target.
 local UNIT = "target"
+
+function ns:RefreshEnemyUnit()
+    if not UnitExists("target") and ns.db.layout.softTarget and UnitExists("softenemy") then
+        UNIT = "softenemy"
+    else
+        UNIT = "target"
+    end
+    ns.enemyUnit = UNIT
+    return UNIT
+end
 
 local root, health, cast
 
@@ -269,7 +281,8 @@ local castStop = {
 }
 
 local function OnEvent(_, event, unit)
-    if event == "PLAYER_TARGET_CHANGED" then
+    if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_SOFT_ENEMY_CHANGED" then
+        ns:RefreshEnemyUnit()
         ns:UpdateHealth()
         ns:UpdateCast()
         return
@@ -388,6 +401,7 @@ function ns:CreateEnemyBar()
 
     health:SetScript("OnEvent", OnEvent)
     health:RegisterEvent("PLAYER_TARGET_CHANGED")
+    C.TryRegisterEvent(health, "PLAYER_SOFT_ENEMY_CHANGED")
     for _, event in ipairs({
         "UNIT_HEALTH", "UNIT_HEALTH_FREQUENT", "UNIT_MAXHEALTH", "UNIT_FACTION",
         "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_STOP",
@@ -395,7 +409,10 @@ function ns:CreateEnemyBar()
         "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
         "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
     }) do
-        C.TryRegisterEvent(health, event, UNIT)
+        -- Both your target and the soft enemy (if the game sends unit events for it).
+        if not pcall(health.RegisterUnitEvent, health, event, "target", "softenemy") then
+            C.TryRegisterEvent(health, event, "target")
+        end
     end
 end
 

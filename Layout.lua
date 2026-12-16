@@ -16,6 +16,10 @@ local function VisibilityCondition(layout)
         return "show" -- always visible while you set it up
     end
     local alive = (layout.showOn == "any") and "[@target,exists,nodead] show" or "[@target,harm,nodead] show"
+    -- The game's pre-selected ("soft") enemy, as you approach and face it.
+    if layout.softTarget then
+        alive = alive .. ((layout.showOn == "any") and "; [@softenemy,exists,nodead] show" or "; [@softenemy,harm,nodead] show")
+    end
     if (layout.lingerTime or 0) > 0 then
         return alive .. "; [@target,exists,dead] linger; hide"
     end
@@ -88,6 +92,7 @@ local function DoLayout()
 
     RegisterStateDriver(root, "abvis", VisibilityCondition(layout))
 
+    ns:RefreshEnemyUnit()
     ns:UpdateHealth()
     ns:UpdateCast()
     ns:UpdateButtons()

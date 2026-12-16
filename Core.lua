@@ -52,6 +52,7 @@ ns.defaults = {
         cooldownFadeIn = true, -- faded cooldown icons fill back in as the cooldown runs out
         lingerTime = 8, -- seconds the bar stays after your target dies (0 = hide at once)
         interruptAlert = true, -- red glow on ready interrupts while the target casts
+        softTarget = true, -- also show for the game's pre-selected ("soft") enemy
     },
     minimap = {
         hide = false,

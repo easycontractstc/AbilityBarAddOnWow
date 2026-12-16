@@ -45,6 +45,11 @@ bar or the nameplate buttons that's ready (Pummel, Shield Bash, Kick, Counterspe
 spell whose description mentions interrupting; macros count via `#showtooltip`) gets a
 pulsing red glow.
 
+**Pre-selected enemy.** As you approach and face a mob, the game pre-selects it ("soft"
+targeting). The bar shows for that enemy too, before you actually target it, and the enemy
+bar shows its name, health and casts. Your real target always takes priority. Turn off in
+the General tab or with `/abb soft off`.
+
 **After a kill** the bar stays for a few seconds (default 8) instead of vanishing.
 
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities

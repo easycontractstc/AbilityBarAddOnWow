@@ -197,7 +197,7 @@ function ns:UpdateButton(btn)
     btn.icon:SetTexture(icon)
 
     -- Main bar: range to your target. Nameplate buttons: range to that nameplate's mob.
-    local unit = btn.unit or "target"
+    local unit = btn.unit or ns.enemyUnit or "target"
     local usable, noPower, inRange = true, false, nil
     btn.healthGate = nil
     if kind == "spell" then
@@ -559,6 +559,10 @@ function ns:CreateButtons()
             elapsed = 0
             if ns.slots then
                 ns:UpdateButtons()
+            end
+            -- The soft enemy may not send health events: refresh its health here.
+            if ns.enemyUnit == "softenemy" then
+                ns:UpdateHealth()
             end
         end
     end)

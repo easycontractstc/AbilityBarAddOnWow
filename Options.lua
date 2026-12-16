@@ -212,6 +212,7 @@ local function BuildGeneral(page)
         { text = "Any target", value = "any" },
     })
     Slider(left, "Keep the bar after a kill (seconds)", "lingerTime", 0, 15)
+    Toggle(left, "Also show for the pre-selected (soft) enemy", "softTarget")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     Header(right, "Bar")
