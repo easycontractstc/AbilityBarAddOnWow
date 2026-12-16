@@ -117,6 +117,15 @@ Forever runs on the modern (Midnight) engine, which hides enemy health and coold
 from add-ons during combat. The add-on passes them straight to the game's own bars and
 cooldown timers, which can still display them.
 
+**Your settings are kept across updates.** Settings live in WoW's `WTF` folder, not in
+the add-on folder, so installing a new version never replaces them; new options are only
+added with their defaults, and nothing you've set is overwritten. As a safety net the
+add-on also keeps automatic backups (the last 5) of your settings and of each character's
+abilities: on the first load of a new version, and before "Reset size & position",
+"Remove all abilities", deleting a template or restoring a backup. `/abb backups` lists
+them; `/abb restore settings <n>` or `/abb restore abilities <n>` brings one back. Each PC
+has its own `WTF` folder, so settings don't travel between computers.
+
 ## In-game commands
 
 | Command | What it does |
@@ -153,7 +162,9 @@ cooldown timers, which can still display them.
 | `/abb platecount <1-6>` / `platesize <14-48>` | How many nameplate abilities, and their size |
 | `/abb plateside below\|above\|left\|right` | Which side of the nameplate its buttons sit on |
 | `/abb plateoffset <-40-60>` | Distance between the nameplate and its buttons |
-| `/abb reset` | Default size and position (keeps abilities) |
+| `/abb reset` | Default size and position (keeps abilities and all other settings) |
+| `/abb backups` | List the automatic backups of your settings and this character's abilities |
+| `/abb restore settings\|abilities <n>` | Restore a backup (reloads the UI) |
 | `/abb clear` | Remove all abilities for this spec |
 
 Settings can't be changed during combat (WoW's rule for clickable buttons).

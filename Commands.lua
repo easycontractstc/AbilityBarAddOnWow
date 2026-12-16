@@ -75,24 +75,34 @@ function ns:SetLocked(locked)
     end
 end
 
+-- Only these go back to defaults; every other setting (glow, stance colors, tooltips,
+-- nameplate options, button count...) is kept.
+local SIZE_AND_POSITION = {
+    "point", "relPoint", "x", "y", "scale", "barWidth", "barHeight", "castHeight",
+    "buttonSize", "spacing", "powerHeight", "plateButtonSize", "plateOffset",
+    "stanceIndicatorSize", "stanceIndicatorPos",
+}
+
 function ns:ResetLayout()
     if NeedsOutOfCombat() then return end
-    local locked = ns.db.layout.locked
-    ns.db.layout = ns.DeepCopy(ns.defaults.layout)
-    ns.db.layout.locked = locked
+    ns:Backup("before Reset size & position")
+    for _, key in ipairs(SIZE_AND_POSITION) do
+        ns.db.layout[key] = ns.DeepCopy(ns.defaults.layout[key])
+    end
     ns:ApplyLayout()
-    Print("Size and position reset. Your abilities were kept.")
+    Print("Size and position reset; other settings and your abilities were kept. Undo: /abb restore settings 1")
 end
 
 function ns:ClearAllSlots()
     if NeedsOutOfCombat() then return end
+    ns:Backup("before Remove all abilities")
     for i = 1, ns.MAX_BUTTONS do
         if ns.slots[i] then
             ns:SetSlot(i, nil)
         end
     end
     ns:ClearPlateSlots()
-    Print("All abilities removed for this spec (main bar and nameplate abilities).")
+    Print("All abilities removed for this spec (main bar and nameplate abilities). Undo: /abb restore abilities 1")
 end
 
 -- Chat command ---------------------------------------------------------------
@@ -132,6 +142,7 @@ local function Help()
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
     Print("  /abb clear  - remove all abilities for this spec")
+    Print("  /abb backups  - list automatic backups;  /abb restore settings|abilities <n>")
     Print("  /abb version | debug")
 end
 
@@ -220,6 +231,28 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         ns:ResetLayout()
     elseif cmd == "clear" then
         ns:ClearAllSlots()
+    elseif cmd == "backups" then
+        local settings, abilities = ns:Backups()
+        Print("Settings backups (all characters):")
+        if #settings == 0 then Print("  none yet") end
+        for n, entry in ipairs(settings) do
+            Print(("  %d. %s  (%s)"):format(n, entry.reason, entry.time))
+        end
+        Print("Ability backups (this character):")
+        if #abilities == 0 then Print("  none yet") end
+        for n, entry in ipairs(abilities) do
+            Print(("  %d. %s  (%s)"):format(n, entry.reason, entry.time))
+        end
+        Print("Restore one: /abb restore settings <n>  or  /abb restore abilities <n>  (reloads the UI)")
+    elseif cmd == "restore" then
+        local which, n = arg:match("^(%a+)%s+(%d+)$")
+        if which ~= "settings" and which ~= "abilities" then
+            return Print("Usage: /abb restore settings <n>  or  /abb restore abilities <n>  (see /abb backups)")
+        end
+        if NeedsOutOfCombat() then return end
+        if not ns:RestoreBackup(which, tonumber(n)) then
+            Print("No such backup. See /abb backups.")
+        end
     elseif cmd == "debug" then
         ns.db.debug = not ns.db.debug
         Print("Debug mode", ns.db.debug and "|cff00ff00on|r" or "|cffff0000off|r")

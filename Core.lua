@@ -107,6 +107,75 @@ local function ApplyDefaults(db, defs)
     end
 end
 
+-- Backups ---------------------------------------------------------------------
+-- Your settings (account-wide) and abilities (per character) are copied before anything
+-- could change them: the first load of a new add-on version, "Reset size & position",
+-- "Remove all abilities", deleting a template and restoring a backup. The last few
+-- copies are kept inside the saved variables; /abb backups lists them, /abb restore
+-- brings one back.
+
+local MAX_BACKUPS = 5
+
+local function TakeBackup(store, data, reason)
+    store.backups = store.backups or {}
+    table.insert(store.backups, 1, {
+        reason = reason,
+        version = ns.version,
+        time = date("%Y-%m-%d %H:%M"),
+        data = DeepCopy(data),
+    })
+    while #store.backups > MAX_BACKUPS do
+        table.remove(store.backups)
+    end
+end
+
+local function SettingsData(db)
+    return { layout = db.layout, minimap = db.minimap }
+end
+
+local function AbilitiesData(charDB)
+    return { specs = charDB.specs }
+end
+
+-- Backs up both your settings and this character's abilities.
+function ns:Backup(reason)
+    TakeBackup(self.db, SettingsData(self.db), reason)
+    TakeBackup(self.charDB, AbilitiesData(self.charDB), reason)
+end
+
+-- First load of a new version: copy what's saved before defaults or one-time fixes run.
+local function BackupOnUpdate(store, data)
+    if store.lastVersion ~= ns.version then
+        if store.lastVersion or next(data) then
+            TakeBackup(store, data, "before update from v" .. tostring(store.lastVersion or "older"))
+        end
+        store.lastVersion = ns.version
+    end
+end
+
+function ns:Backups()
+    return self.db.backups or {}, self.charDB.backups or {}
+end
+
+-- Restores backup `n` of "settings" or "abilities", then reloads the UI so everything
+-- starts from the restored data. Out of combat (the caller checks).
+function ns:RestoreBackup(which, n)
+    local store = which == "settings" and self.db or self.charDB
+    local entry = store.backups and store.backups[n]
+    if not entry then return false end
+    local data = DeepCopy(entry.data)
+    if which == "settings" then
+        TakeBackup(self.db, SettingsData(self.db), "before restoring a backup")
+        self.db.layout = data.layout or DeepCopy(self.defaults.layout)
+        self.db.minimap = data.minimap or DeepCopy(self.defaults.minimap)
+    else
+        TakeBackup(self.charDB, AbilitiesData(self.charDB), "before restoring a backup")
+        self.charDB.specs = data.specs or {}
+    end
+    ReloadUI()
+    return true
+end
+
 -- Event handling: register with ns:RegisterEvent("EVENT") and define ns:EVENT(...)
 local frame = CreateFrame("Frame")
 ns.frame = frame
@@ -204,6 +273,7 @@ function ns:ADDON_LOADED(loadedName)
     self:UnregisterEvent("ADDON_LOADED")
 
     AbilityBarAddOnWowDB = AbilityBarAddOnWowDB or {}
+    BackupOnUpdate(AbilityBarAddOnWowDB, SettingsData(AbilityBarAddOnWowDB))
     ApplyDefaults(AbilityBarAddOnWowDB, self.defaults)
     self.db = AbilityBarAddOnWowDB
 
@@ -223,6 +293,7 @@ function ns:ADDON_LOADED(loadedName)
     end
 
     AbilityBarAddOnWowCharDB = AbilityBarAddOnWowCharDB or {}
+    BackupOnUpdate(AbilityBarAddOnWowCharDB, AbilitiesData(AbilityBarAddOnWowCharDB))
     ApplyDefaults(AbilityBarAddOnWowCharDB, self.charDefaults)
     self.charDB = AbilityBarAddOnWowCharDB
 

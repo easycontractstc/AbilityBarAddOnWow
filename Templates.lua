@@ -213,6 +213,7 @@ function ns:DeleteTemplate(n)
     if not OutOfCombat() then return end
     local rec = ns.SpecRecord()
     if #rec.templates <= 1 or not rec.templates[n] then return end
+    ns:Backup("before deleting template " .. tostring(rec.templates[n].name))
     table.remove(rec.templates, n)
     if rec.active >= n then
         rec.active = math.max(1, rec.active - 1)
