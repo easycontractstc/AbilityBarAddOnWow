@@ -67,7 +67,7 @@ function ns:PriorityOrder(template)
     template = template or ActiveTemplate()
     if orderCache[template] then return orderCache[template] end
     local slots = template.slots
-    local count = ns.db.layout.numButtons
+    local count = ns:TemplateShape(template).numButtons
 
     -- Where each ability sits on the bar (all slots, so hidden extra ones keep their rank).
     local where = {}

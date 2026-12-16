@@ -1,6 +1,7 @@
 -- AbilityBarAddOnWow: Templates
--- Bar templates (PvE, Dungeon, PvP...): each holds its own main-bar abilities, order and
--- per-ability switches. A small tab button on the bar switches between them, even in
+-- Bar templates (PvE, Dungeon, PvP...): each holds its own main-bar abilities, order,
+-- glow priority, per-ability switches and bar shape (number of buttons, buttons per
+-- row/column, rows or columns). A small tab button on the bar switches between them, even in
 -- combat. Nameplate abilities are shared by all templates.
 --
 -- How switching works with WoW's combat rules:
@@ -9,7 +10,8 @@
 --   * Out of combat the add-on stores every template's abilities on the tab button as
 --     attributes ("t2-5-type" = "spell", "t2-5-value" = "Revenge"...).
 --   * Clicking the tab runs a secure script that copies the next template's abilities onto
---     the main buttons and shows or hides empty slots. Left-click = next, right-click =
+--     the main buttons, shows or hides slots and re-arranges the grid for that template's
+--     shape (secure scripts may move and resize secure frames in combat). Left-click = next, right-click =
 --     previous.
 --   * The rest of the add-on (icons, cooldowns, glow, settings) follows when the tab's
 --     "active" attribute changes.
@@ -29,10 +31,32 @@ local SWITCH_SCRIPT = [=[
     if button == "RightButton" then active = active - 1 else active = active + 1 end
     if active > count then active = 1 elseif active < 1 then active = count end
     local locked = self:GetAttribute("locked")
-    local num = self:GetAttribute("num") or 0
+    local prefix = "t" .. active .. "-"
+
+    -- The template's grid (same arithmetic as Layout.lua, without math.*).
+    local num = self:GetAttribute(prefix .. "num") or 1
+    local per = self:GetAttribute(prefix .. "perline") or num
+    if per > num then per = num end
+    if per < 1 then per = 1 end
+    local lines = (num + per - 1 - ((num + per - 1) % per)) / per
+    local vertical = self:GetAttribute(prefix .. "vertical")
+    local cols, rows = per, lines
+    if vertical then cols, rows = lines, per end
+    local size = self:GetAttribute("size") or 36
+    local gap = self:GetAttribute("gap") or 4
+    local holder = self:GetFrameRef("holder")
+    holder:SetWidth(cols * size + (cols - 1) * gap)
+    holder:SetHeight(rows * size + (rows - 1) * gap)
+
     for i = 1, ]=] .. ns.MAX_BUTTONS .. [=[ do
         local b = self:GetFrameRef("b" .. i)
         if b then
+            local pos = (i - 1) % per
+            local line = (i - 1 - pos) / per
+            local col, row = pos, line
+            if vertical then col, row = line, pos end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap), -row * (size + gap))
             local kind = self:GetAttribute("t" .. active .. "-" .. i .. "-type")
             local value = self:GetAttribute("t" .. active .. "-" .. i .. "-value")
             b:SetAttribute("type", kind)
@@ -57,6 +81,36 @@ local function SlotAction(slot)
     end
 end
 
+-- Bar shape per template ---------------------------------------------------------------
+-- The settings window and commands edit ns.db.layout as before; the active template's shape
+-- is copied into it when a template becomes active, and copied back on every layout.
+
+local SHAPE_KEYS = { "numButtons", "perLine", "orientation" }
+
+-- A template's shape (templates from before this get the current settings).
+function ns:TemplateShape(template)
+    if not template.shape then
+        local layout = ns.db.layout
+        template.shape = {}
+        for _, key in ipairs(SHAPE_KEYS) do template.shape[key] = layout[key] end
+    end
+    return template.shape
+end
+
+-- Active template -> settings (on switching templates).
+function ns:LoadTemplateShape()
+    local rec = ns.SpecRecord()
+    local shape = ns:TemplateShape(rec.templates[rec.active])
+    for _, key in ipairs(SHAPE_KEYS) do ns.db.layout[key] = shape[key] end
+end
+
+-- Settings -> active template (on every layout).
+function ns:SaveTemplateShape()
+    local rec = ns.SpecRecord()
+    local shape = ns:TemplateShape(rec.templates[rec.active])
+    for _, key in ipairs(SHAPE_KEYS) do shape[key] = ns.db.layout[key] end
+end
+
 local function ShortName(name)
     name = name or "?"
     return #name > 7 and (name:sub(1, 6) .. ".") or name
@@ -71,9 +125,14 @@ function ns:SyncTemplates(layout)
     local rec = ns.SpecRecord()
     tab:SetAttribute("count", #rec.templates)
     tab:SetAttribute("locked", layout.locked and true or false)
-    tab:SetAttribute("num", layout.numButtons)
+    tab:SetAttribute("size", layout.buttonSize)
+    tab:SetAttribute("gap", layout.spacing)
     for n = 1, MAX_TEMPLATES do
         local template = rec.templates[n]
+        local shape = template and ns:TemplateShape(template)
+        tab:SetAttribute("t" .. n .. "-num", shape and shape.numButtons)
+        tab:SetAttribute("t" .. n .. "-perline", shape and shape.perLine)
+        tab:SetAttribute("t" .. n .. "-vertical", (shape and shape.orientation == "VERTICAL") or nil)
         for i = 1, ns.MAX_BUTTONS do
             local kind, value = SlotAction(template and template.slots[i])
             tab:SetAttribute("t" .. n .. "-" .. i .. "-type", kind)
@@ -96,6 +155,7 @@ local function OnSwitched(active)
     if not rec.templates[active] or active == rec.active then return end
     rec.active = active
     ns.slots = rec.templates[active].slots
+    ns:LoadTemplateShape() -- the secure script already arranged the buttons
     ns:PriorityChanged() -- each template has its own priority order
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
@@ -142,7 +202,9 @@ function ns:NewTemplate(copyActive)
     local source = rec.templates[rec.active]
     local slots = copyActive and ns.DeepCopy(source.slots) or {}
     local priority = copyActive and ns.DeepCopy(source.priority) or nil
-    table.insert(rec.templates, { name = "Template " .. (#rec.templates + 1), slots = slots, priority = priority })
+    local shape = ns.DeepCopy(ns:TemplateShape(source)) -- start with the current shape
+    table.insert(rec.templates, { name = "Template " .. (#rec.templates + 1), slots = slots,
+        priority = priority, shape = shape })
     rec.active = #rec.templates
     ns:RefreshSlots()
 end
@@ -192,6 +254,7 @@ function ns:CreateTemplateTab()
     for i, btn in ipairs(ns.buttons) do
         SecureHandlerSetFrameRef(tab, "b" .. i, btn)
     end
+    SecureHandlerSetFrameRef(tab, "holder", ns.holder)
     tab:SetAttribute("_onclick", SWITCH_SCRIPT)
 
     tab:HookScript("OnAttributeChanged", function(self, name, value)

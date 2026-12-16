@@ -249,9 +249,9 @@ local function BuildAppearance(page)
     Header(left, "Buttons")
     Slider(left, "Button size", "buttonSize", 16, 80)
     Slider(left, "Space between buttons", "spacing", 0, 40)
-    Slider(left, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
-    Slider(left, "Buttons per row / column", "perLine", 1, ns.MAX_BUTTONS)
-    Header(left, "Arrange buttons in")
+    Slider(left, "Number of buttons (this template)", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(left, "Buttons per row / column (this template)", "perLine", 1, ns.MAX_BUTTONS)
+    Header(left, "Arrange buttons in (this template)")
     Choice(left, "orientation", {
         { text = "Rows", value = "HORIZONTAL" },
         { text = "Columns", value = "VERTICAL" },

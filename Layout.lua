@@ -30,6 +30,7 @@ local function DoLayout()
     local layout = ns.db.layout
     local root, health, cast = ns.root, ns.health, ns.cast
     ns:PriorityChanged() -- the number of buttons may have changed
+    if ns.slots then ns:SaveTemplateShape() end -- the shape belongs to the active template
 
     root:SetScale(layout.scale)
     root:ClearAllPoints()

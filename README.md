@@ -37,7 +37,9 @@ Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Namepla
 many go in one row (or column), and whether they're arranged in rows or columns. Buttons fill
 from the top-left like text: rows left to right then downwards, columns top to bottom then
 rightwards. The priority list
-scrolls when there are more than 15 abilities.
+scrolls when there are more than 15 abilities. These three settings belong to the active
+template, so each template can have its own shape (say, one row of 12 for PvE and three
+columns for PvP); the template tab re-arranges the buttons when switching, even in combat.
 
 **Bar templates** (Templates tab): keep several main-bar setups per spec, e.g. PvE,
 Dungeon, PvP, each with its own abilities, order and per-ability switches. Create one as a

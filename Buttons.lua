@@ -468,6 +468,7 @@ end
 function ns:RefreshSlots()
     ns.slots = ns:GetSlots()
     ns.plateSlots = ns:GetPlateSlots()
+    ns:LoadTemplateShape() -- this template's number of buttons, per row, rows/columns
     ns:PriorityChanged()
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
