@@ -42,7 +42,8 @@ end
 -- Priority order ------------------------------------------------------------------------
 -- Stored per template as a list of ability keys (each ability is on a bar once), so it
 -- follows the ability wherever its button is. Abilities not in the list yet (new ones, or
--- bars from before this list existed) join at the end in bar order.
+-- bars from before this list existed) join at the end in bar order; an ability taken off
+-- the bar and put back keeps its old rank.
 
 local function SlotKey(slot)
     return slot.kind .. ":" .. tostring(slot.name or slot.id)
@@ -72,10 +73,15 @@ function ns:PriorityOrder()
         if slots[i] then where[SlotKey(slots[i])] = i end
     end
 
-    -- The stored list, without abilities that left the bar, then any newcomers in bar order.
+    -- The stored list, then any newcomers in bar order. Abilities that left the bar keep
+    -- their place in the list: dragging a button picks its ability up (off the bar) before
+    -- it's dropped on another slot, and it must come back with the same rank. Only if the
+    -- list grows very long are absent abilities dropped.
+    local stored = template.priority or {}
+    local keepAbsent = #stored <= 2 * ns.MAX_BUTTONS
     local priority, seen = {}, {}
-    for _, key in ipairs(template.priority or {}) do
-        if where[key] and not seen[key] then
+    for _, key in ipairs(stored) do
+        if (where[key] or keepAbsent) and not seen[key] then
             priority[#priority + 1] = key
             seen[key] = true
         end
@@ -91,7 +97,7 @@ function ns:PriorityOrder()
 
     local order = {}
     for _, key in ipairs(priority) do
-        if where[key] <= count then
+        if where[key] and where[key] <= count then
             order[#order + 1] = where[key]
         end
     end
