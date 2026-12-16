@@ -79,6 +79,12 @@ Buttons show a cooldown sweep with time remaining and turn see-through while on 
 or unusable. They turn red when the target is out of range and blue when you lack
 mana, rage or energy. The enemy cast bar is orange when the cast can be interrupted and grey when it can't.
 
+**Stance at a glance.** Your current stance is shown in its color (Battle yellow,
+Defensive blue, Berserker red; druid forms and others get their own colors): a frame
+around the enemy bar, an outline around the power bar, the icon beside the buttons, and an
+always-on indicator (icon plus colored name) that stays on screen even when the bar is hidden.
+Unlock the bar to drag the indicator. Each is switchable in the settings window (General tab).
+
 **Nameplate abilities (optional).** A second, separate set of abilities (for a warrior,
 say Charge, Intercept or interrupt macros) shown beside your target's nameplate; your main
 bar stays where it is. To switch target: click an enemy's nameplate (normal WoW
@@ -122,6 +128,10 @@ cooldown timers, which can still display them.
 | `/abb fadein on\|off` | Faded cooldown icons fill back in gradually as the cooldown runs out (default on) |
 | `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |
 | `/abb stance on\|off` | Current stance/form icon at the left end of the buttons |
+| `/abb stanceframe on\|off` | Enemy bar frame in your stance's color |
+| `/abb stanceoutline on\|off` | Power bar outline in your stance's color |
+| `/abb indicator on\|off` | Always-on stance indicator (unlock the bar to move it) |
+| `/abb indicatorsize <16-80>` | Size of the stance indicator |
 | `/abb tooltips on\|off` | Ability tooltips while locked (always shown while unlocked) |
 | `/abb plates on\|off` | Nameplate abilities (second set, beside your target's nameplate) |
 | `/abb platecount <1-6>` / `platesize <14-48>` | How many nameplate abilities, and their size |
@@ -163,7 +173,7 @@ GitHub Releases and extract it into `_forever_\Interface\AddOns`.
 | `Interrupt.lua` | Red interrupt alert during interruptible enemy casts |
 | `Templates.lua` | Bar templates and the in-combat template tab |
 | `AnyStance.lua` | "Any stance" option: reactive triggers, rage check, Execute health gate |
-| `Stance.lua` | Current stance/form icon beside the main buttons |
+| `Stance.lua` | Stance visuals: icon beside the buttons, colored frames, always-on indicator |
 | `PlateButtons.lua` | Nameplate abilities: buttons beside your target's nameplate |
 | `Layout.lua` | Positions everything and controls when the bar is visible |
 | `Options.lua` | Settings window and its entry in Settings → AddOns |

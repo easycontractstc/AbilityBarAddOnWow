@@ -230,6 +230,17 @@ local function BuildGeneral(page)
     controls.minimap = ColumnButton(right, "", nil, function()
         ns:SetMinimapButtonShown(ns.db.minimap.hide)
     end)
+
+    -- Stance visuals are display-only: apply at once, even in combat.
+    local function StanceChanged() ns:UpdateStanceIcon() end
+    right.y = right.y - 6
+    Header(right, "Stance colors")
+    Toggle(right, "Stance icon beside the buttons", "stanceIcon", StanceChanged)
+    Toggle(right, "Enemy bar frame in stance color", "stanceFrame", StanceChanged)
+    Toggle(right, "Power bar outline in stance color", "stancePowerBorder", StanceChanged)
+    Toggle(right, "Always-on stance indicator", "stanceIndicator", StanceChanged)
+    Slider(right, "Indicator size", "stanceIndicatorSize", 16, 80)
+    Hint(right, "Battle yellow, Defensive blue, Berserker red. The indicator stays on screen even when the bar is hidden; unlock the bar to drag it.", 40)
     return math.min(left.y, right.y)
 end
 
@@ -244,7 +255,6 @@ local function BuildAppearance(page)
     Toggle(left, "Countdown on procs (Overpower, Revenge...)", "procTimer")
     Toggle(left, "Hide abilities while on cooldown", "hideOnCooldown")
     Toggle(left, "Ability tooltips while locked", "tooltips")
-    Toggle(left, "Stance icon beside the buttons", "stanceIcon")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     Header(right, "Enemy bar")

@@ -23,6 +23,7 @@ local NUMBERS = {
     platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
     platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
     linger = { key = "lingerTime", min = 0, max = 15, label = "Seconds the bar stays after a kill" },
+    indicatorsize = { key = "stanceIndicatorSize", min = 16, max = 80, label = "Stance indicator size" },
 }
 
 -- On/off settings: command -> layout key and label.
@@ -32,6 +33,9 @@ local TOGGLES = {
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
     stance = { key = "stanceIcon", label = "Stance icon beside the buttons" },
+    stanceframe = { key = "stanceFrame", label = "Enemy bar frame in stance color" },
+    stanceoutline = { key = "stancePowerBorder", label = "Power bar outline in stance color" },
+    indicator = { key = "stanceIndicator", label = "Always-on stance indicator" },
     glow = { key = "highlight", label = "Glow on the highest-priority ready ability" },
     glowrange = { key = "highlightRange", label = "Out of range counts as not ready (glow)" },
     waitrage = { key = "highlightWaitPower", label = "Glow waits for rage (doesn't skip to cheaper abilities)" },
@@ -110,6 +114,7 @@ local function Help()
     Print(("  /abb proctimer on|off  [%s]  countdown on procs (Overpower, Revenge, Victory Rush)"):format(layout.procTimer and "on" or "off"))
     Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
+    Print("  /abb stanceframe | stanceoutline | indicator on|off   /abb indicatorsize <16-80>")
     Print(("  /abb glow on|off  [%s]   /abb glowrange on|off  [%s]   /abb waitrage on|off  [%s]  (order: Priority tab)"):format(
         layout.highlight and "on" or "off", layout.highlightRange and "on" or "off", layout.highlightWaitPower and "on" or "off"))
     Print(("  /abb hidecd on|off  [%s]  hide abilities while on cooldown   /abb fadein on|off  [%s]  fade back in gradually"):format(
@@ -167,6 +172,7 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
             return Print(("%s is %s. Usage: /abb %s on|off"):format(toggle.label, layout[toggle.key] and "on" or "off", cmd))
         end
         layout[toggle.key] = (arg == "on")
+        ns:UpdateStanceIcon() -- stance visuals apply at once, even in combat
         if not ns:ApplyLayout() then
             Print("This will apply when combat ends.")
         end

@@ -45,6 +45,11 @@ ns.defaults = {
         powerHeight = 12, -- 8 or more fits the number
         powerText = true, -- current amount written inside the power bar
         stanceIcon = true, -- current stance/form icon at the left end of the buttons
+        stanceFrame = true, -- enemy bar border in the stance's color
+        stancePowerBorder = true, -- power bar outline in the stance's color
+        stanceIndicator = true, -- always-on stance indicator (even when the bar is hidden)
+        stanceIndicatorSize = 32,
+        stanceIndicatorPos = { point = "CENTER", relPoint = "CENTER", x = -140, y = -40 },
         highlight = true, -- gold glow on the highest-priority ready ability
         highlightRange = true, -- out of range counts as not ready for the glow
         highlightWaitPower = true, -- glow waits for rage on your top ability (doesn't skip ahead)
