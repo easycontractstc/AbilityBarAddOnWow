@@ -33,6 +33,11 @@ attached to it. It appears when you target an enemy.
 **Settings window:** left-click the minimap button, type `/abb`, or open
 Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate, Templates.
 
+**Up to 40 buttons, in rows or columns** (Appearance tab): set the number of buttons, how
+many go in one row (or column), and whether they're arranged in rows or columns. Extra
+rows/columns stack away from the enemy bar; slot 1 is always nearest it. The priority list
+scrolls when there are more than 15 abilities.
+
 **Bar templates** (Templates tab): keep several main-bar setups per spec, e.g. PvE,
 Dungeon, PvP, each with its own abilities, order and per-ability switches. Create one as a
 copy of the current bar or empty, rename, delete. A small tab above the left end of the
@@ -51,7 +56,7 @@ bar shows its name, health and casts. Your real target always takes priority. Tu
 the General tab or with `/abb soft off`.
 
 **Proc countdown.** Overpower, Revenge (5 s) and Victory Rush (20 s) show the seconds left to
-use them at the top of the button: yellow, orange under 3 s, red under 1.5 s. The window
+use them at the top of the button: bright green, orange under 3 s, red under 1.5 s. The window
 starts from the dodge/block/parry (any stance) or when the game reports the ability usable.
 Toggle in the Appearance tab or `/abb proctimer`.
 
@@ -114,7 +119,9 @@ cooldown timers, which can still display them.
 | `/abb side top\|bottom\|left\|right` | Which side of the enemy bar the buttons sit on |
 | `/abb size <16-80>` | Button size |
 | `/abb spacing <0-40>` | Space between buttons |
-| `/abb buttons <1-15>` | Number of buttons |
+| `/abb buttons <1-40>` | Number of buttons |
+| `/abb perrow <1-40>` | Buttons per row (or column); fewer stacks extra rows/columns |
+| `/abb orientation rows\|columns` | Arrange the buttons in rows or in columns |
 | `/abb fade <0-100>` | Opacity of buttons on cooldown or unusable |
 | `/abb width <80-600>` / `height <8-40>` | Enemy bar size |
 | `/abb scale <50-200>` | Overall scale |

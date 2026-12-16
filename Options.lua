@@ -250,6 +250,12 @@ local function BuildAppearance(page)
     Slider(left, "Button size", "buttonSize", 16, 80)
     Slider(left, "Space between buttons", "spacing", 0, 40)
     Slider(left, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(left, "Buttons per row / column", "perLine", 1, ns.MAX_BUTTONS)
+    Header(left, "Arrange buttons in")
+    Choice(left, "orientation", {
+        { text = "Rows", value = "HORIZONTAL" },
+        { text = "Columns", value = "VERTICAL" },
+    })
     Slider(left, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
     Toggle(left, "Cooldown icons fade back in gradually", "cooldownFadeIn")
     Toggle(left, "Countdown on procs (Overpower, Revenge...)", "procTimer")

@@ -14,7 +14,7 @@ if version:find("@project%-version@") then
 end
 ns.version = version
 
-ns.MAX_BUTTONS = 15
+ns.MAX_BUTTONS = 40
 
 -- Account-wide settings. New keys added here are filled in for existing users on load.
 ns.defaults = {
@@ -31,6 +31,8 @@ ns.defaults = {
         buttonSize = 36,
         spacing = 4,
         numButtons = 6,
+        perLine = 40, -- buttons per row (or column); fewer stacks extra rows/columns
+        orientation = "HORIZONTAL", -- HORIZONTAL (rows) or VERTICAL (columns)
         side = "TOP", -- TOP, BOTTOM, LEFT or RIGHT of the enemy bar
         fadeAlpha = 0.35, -- opacity of buttons on cooldown or unusable
         showOn = "hostile", -- "hostile" or "any" target

@@ -14,6 +14,7 @@ local NUMBERS = {
     size = { key = "buttonSize", min = 16, max = 80, label = "Button size" },
     spacing = { key = "spacing", min = 0, max = 40, label = "Button spacing" },
     buttons = { key = "numButtons", min = 1, max = ns.MAX_BUTTONS, label = "Number of buttons" },
+    perrow = { key = "perLine", min = 1, max = ns.MAX_BUTTONS, label = "Buttons per row / column" },
     width = { key = "barWidth", min = 80, max = 600, label = "Enemy bar width" },
     height = { key = "barHeight", min = 8, max = 40, label = "Enemy bar height" },
     fade = { key = "fadeAlpha", min = 0, max = 100, percent = true, label = "Opacity while unavailable" },
@@ -104,6 +105,7 @@ local function Help()
     Print(("  /abb size <16-80>  [%s]"):format(ShowValue(NUMBERS.size)))
     Print(("  /abb spacing <0-40>  [%s]"):format(ShowValue(NUMBERS.spacing)))
     Print(("  /abb buttons <1-%d>  [%s]"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.buttons)))
+    Print(("  /abb perrow <1-%d>  [%s]   /abb orientation rows|columns"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.perrow)))
     Print(("  /abb fade <0-100>  [%s]  opacity of buttons on cooldown"):format(ShowValue(NUMBERS.fade)))
     Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
@@ -180,6 +182,14 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         if toggle.key == "plateButtons" then
             ns:PlateButtonsHint()
         end
+    elseif cmd == "orientation" then
+        if arg ~= "rows" and arg ~= "columns" then
+            return Print("Usage: /abb orientation rows|columns")
+        end
+        if NeedsOutOfCombat() then return end
+        layout.orientation = (arg == "columns") and "VERTICAL" or "HORIZONTAL"
+        ns:ApplyLayout()
+        Print("Buttons are now arranged in " .. arg .. ".")
     elseif cmd == "show" then
         if arg ~= "hostile" and arg ~= "any" then
             return Print("Usage: /abb show hostile|any")

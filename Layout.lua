@@ -50,20 +50,30 @@ local function DoLayout()
     cast:SetHeight(layout.castHeight)
     cast.icon:SetWidth(layout.castHeight)
 
-    -- Buttons: one row inside the holder. Slot 1 is nearest the enemy bar, so for LEFT
-    -- the row runs right to left.
+    -- Buttons: a grid inside the holder. "Rows" fills a row of `perLine` buttons, then
+    -- starts the next row; "Columns" fills a column, then the next. Slot 1 is nearest the
+    -- enemy bar, and extra rows/columns stack away from it.
     local size, gap, count = layout.buttonSize, layout.spacing, layout.numButtons
+    local perLine = math.max(1, math.min(layout.perLine or count, count))
+    local lines = math.ceil(count / perLine)
+    local vertical = layout.orientation == "VERTICAL"
+    local cols, rows = perLine, lines
+    if vertical then cols, rows = lines, perLine end
     local holder = ns.holder
-    holder:SetSize(count * size + (count - 1) * gap, size)
+    holder:SetSize(cols * size + (cols - 1) * gap, rows * size + (rows - 1) * gap)
+    -- Grow away from the enemy bar: leftwards when the buttons sit on its left, upwards
+    -- when they sit above it.
+    local xEdge = layout.side == "LEFT" and "RIGHT" or "LEFT"
+    local yEdge = layout.side == "TOP" and "BOTTOM" or "TOP"
+    local xSign = xEdge == "LEFT" and 1 or -1
+    local ySign = yEdge == "BOTTOM" and 1 or -1
     for i, btn in ipairs(ns.buttons) do
         btn:ClearAllPoints()
         btn:SetSize(size, size)
-        local offset = (i - 1) * (size + gap)
-        if layout.side == "LEFT" then
-            btn:SetPoint("RIGHT", holder, "RIGHT", -offset, 0)
-        else
-            btn:SetPoint("LEFT", holder, "LEFT", offset, 0)
-        end
+        local line, pos = math.floor((i - 1) / perLine), (i - 1) % perLine
+        local col, row = pos, line
+        if vertical then col, row = line, pos end
+        btn:SetPoint(yEdge .. xEdge, holder, yEdge .. xEdge, xSign * col * (size + gap), ySign * row * (size + gap))
         ns:StyleCountdown(btn, size)
 
         -- Empty slots only show while unlocked, so you can drop abilities on them.

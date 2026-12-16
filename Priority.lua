@@ -53,11 +53,45 @@ local function SlotLabel(slot)
 end
 
 -- The list in the Priority tab: one row per main-bar slot, with Up/Down buttons.
-function ns:CreatePriorityList(parent, x, y, width)
-    local list = CreateFrame("Frame", nil, parent)
-    list:SetPoint("TOPLEFT", x, y)
+-- At most this many rows are visible; the rest scroll (mouse wheel or the bar on the right).
+local VISIBLE_ROWS = 15
+local SCROLLBAR = 16
+
+function ns:CreatePriorityList(parent, x, y, fullWidth)
+    local viewHeight = VISIBLE_ROWS * ROW
+    local view = CreateFrame("ScrollFrame", nil, parent)
+    view:SetPoint("TOPLEFT", x, y)
+    view:SetSize(fullWidth, viewHeight)
+
+    local width = fullWidth - SCROLLBAR - 4
+    local list = CreateFrame("Frame", nil, view)
     list:SetSize(width, ns.MAX_BUTTONS * ROW)
+    view:SetScrollChild(list)
     list.rows = {}
+
+    local bar = CreateFrame("Slider", nil, view)
+    bar:SetOrientation("VERTICAL")
+    bar:EnableMouse(true)
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(0, 0, 0, 0.5)
+    local thumb = bar:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(0.6, 0.6, 0.6, 0.9)
+    thumb:SetSize(SCROLLBAR - 4, 40)
+    bar:SetThumbTexture(thumb)
+    bar:SetPoint("TOPRIGHT", view, "TOPRIGHT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", 0, 0)
+    bar:SetWidth(SCROLLBAR)
+    bar:SetValueStep(1)
+    bar:SetObeyStepOnDrag(true)
+    bar:SetMinMaxValues(0, 0)
+    bar:SetScript("OnValueChanged", function(_, value)
+        view:SetVerticalScroll(value * ROW)
+    end)
+    view:EnableMouseWheel(true)
+    view:SetScript("OnMouseWheel", function(_, delta)
+        bar:SetValue(bar:GetValue() - delta * 3)
+    end)
 
     for i = 1, ns.MAX_BUTTONS do
         local row = CreateFrame("Frame", nil, list)
@@ -134,6 +168,16 @@ function ns:CreatePriorityList(parent, x, y, width)
         list.rows[i] = row
     end
 
+    -- The scroll range follows the number of buttons.
+    function view:Refresh()
+        local hidden = math.max(0, ns.db.layout.numButtons - VISIBLE_ROWS)
+        bar:SetMinMaxValues(0, hidden)
+        bar:SetShown(hidden > 0)
+        if bar:GetValue() > hidden then bar:SetValue(hidden) end
+        view:SetVerticalScroll(bar:GetValue() * ROW)
+        list:Refresh()
+    end
+
     function list:Refresh()
         local count = ns.db.layout.numButtons
         for i, row in ipairs(self.rows) do
@@ -156,7 +200,7 @@ function ns:CreatePriorityList(parent, x, y, width)
             end
         end
     end
-    return list
+    return view
 end
 
 -- Glow -------------------------------------------------------------------------------
@@ -404,7 +448,7 @@ ns.SetOwn = SetOwn -- shared with the interrupt alert (Interrupt.lua)
 -- Called after every button update (about 10 times a second while the bar is visible).
 function ns:UpdateHighlights()
     local layout = ns.db.layout
-    local enabled = layout.highlight and layout.locked
+    local enabled = layout.highlight -- also while unlocked (e.g. while moving the stance indicator)
 
     local states = {}
     for j, btn in ipairs(ns.buttons) do

@@ -153,7 +153,7 @@ local function ShowProcTimer(btn, left)
         btn.procText:SetText(tostring(math.floor(left)))
     end
     if left > 3 then
-        btn.procText:SetTextColor(1, 0.82, 0) -- yellow
+        btn.procText:SetTextColor(0.2, 1, 0.2) -- bright green
     elseif left > 1.5 then
         btn.procText:SetTextColor(1, 0.5, 0.05) -- orange
     else
