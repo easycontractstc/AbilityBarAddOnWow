@@ -95,6 +95,7 @@ local function OnSwitched(active)
     if not rec.templates[active] or active == rec.active then return end
     rec.active = active
     ns.slots = rec.templates[active].slots
+    ns:PriorityChanged() -- each template has its own priority order
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
     end
@@ -137,8 +138,10 @@ function ns:NewTemplate(copyActive)
         ns.Print(("You can have up to %d templates."):format(MAX_TEMPLATES))
         return
     end
-    local slots = copyActive and ns.DeepCopy(rec.templates[rec.active].slots) or {}
-    table.insert(rec.templates, { name = "Template " .. (#rec.templates + 1), slots = slots })
+    local source = rec.templates[rec.active]
+    local slots = copyActive and ns.DeepCopy(source.slots) or {}
+    local priority = copyActive and ns.DeepCopy(source.priority) or nil
+    table.insert(rec.templates, { name = "Template " .. (#rec.templates + 1), slots = slots, priority = priority })
     rec.active = #rec.templates
     ns:RefreshSlots()
 end

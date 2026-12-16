@@ -34,8 +34,9 @@ attached to it. It appears when you target an enemy.
 Settings → AddOns → AbilityBar. Tabs: General, Appearance, Priority, Nameplate, Templates.
 
 **Up to 40 buttons, in rows or columns** (Appearance tab): set the number of buttons, how
-many go in one row (or column), and whether they're arranged in rows or columns. Extra
-rows/columns stack away from the enemy bar; slot 1 is always nearest it. The priority list
+many go in one row (or column), and whether they're arranged in rows or columns. Buttons fill
+from the top-left like text: rows left to right then downwards, columns top to bottom then
+rightwards. The priority list
 scrolls when there are more than 15 abilities.
 
 **Bar templates** (Templates tab): keep several main-bar setups per spec, e.g. PvE,
@@ -63,7 +64,9 @@ Toggle in the Appearance tab or `/abb proctimer`.
 **After a kill** the bar stays for a few seconds (default 8) instead of vanishing.
 
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities
-(top = most important; the order is also the left-to-right order on the bar). During a
+(top = most important). This glow priority is separate from where buttons sit: rearrange
+the bar by dragging while unlocked and the priority stays the same. Each template keeps
+its own priority, and it can be changed even in combat. During a
 fight the highest-priority ability that's ready (off cooldown, affordable, usable, in range)
 gets a gold glow, so you always know what to click next. Being short on rage doesn't skip
 it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide over or swap

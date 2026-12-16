@@ -1,6 +1,8 @@
 -- AbilityBarAddOnWow: Priority
--- Your main-bar abilities in priority order (top = most important = leftmost button), and
--- a gold "next ability" glow on the highest-priority ability that's ready right now.
+-- Your main-bar abilities in priority order (top = most important), and a gold "next
+-- ability" glow on the highest-priority ability that's ready right now. The priority order
+-- is its own list, separate from where the buttons sit on the bar: moving buttons around
+-- never changes it.
 --
 -- How the glow works with the modern engine's hidden combat values:
 --   During combat the game hides whether an ability is on cooldown, so the add-on can't
@@ -22,19 +24,97 @@ local ROW = 22 -- compact rows: up to 15 abilities fit in the window
 local GCD_MAX = 1.5
 local GLOW = { 1, 0.82, 0.2 }
 
-local chains = {} -- [button index] = { gates = {...}, own = frame }
+local chains = {} -- [priority rank] = { gates = {...}, own = frame, glow = frame, button = index }
 
--- Reordering (out of combat) -------------------------------------------------------
+-- Bar order (out of combat) ----------------------------------------------------------
 
 function ns:SwapSlots(a, b)
     if a < 1 or b < 1 or a > ns.MAX_BUTTONS or b > ns.MAX_BUTTONS then return end
     if InCombatLockdown() then
-        ns.Print("The order can't change during combat.")
+        ns.Print("The bar order can't change during combat.")
         return
     end
     local first, second = ns.slots[a], ns.slots[b]
     ns:SetSlot(a, second)
     ns:SetSlot(b, first)
+end
+
+-- Priority order ------------------------------------------------------------------------
+-- Stored per template as a list of ability keys (each ability is on a bar once), so it
+-- follows the ability wherever its button is. Abilities not in the list yet (new ones, or
+-- bars from before this list existed) join at the end in bar order.
+
+local function SlotKey(slot)
+    return slot.kind .. ":" .. tostring(slot.name or slot.id)
+end
+
+local function ActiveTemplate()
+    local rec = ns.SpecRecord()
+    return rec.templates[rec.active]
+end
+
+local orderCache -- button indices, highest priority first (shown slots only)
+
+-- Something changed (abilities, template, number of buttons, priority): rebuild.
+function ns:PriorityChanged()
+    orderCache = nil
+end
+
+function ns:PriorityOrder()
+    if orderCache then return orderCache end
+    local template = ActiveTemplate()
+    local slots = template.slots
+    local count = ns.db.layout.numButtons
+
+    -- Where each ability sits on the bar (all slots, so hidden extra ones keep their rank).
+    local where = {}
+    for i = 1, ns.MAX_BUTTONS do
+        if slots[i] then where[SlotKey(slots[i])] = i end
+    end
+
+    -- The stored list, without abilities that left the bar, then any newcomers in bar order.
+    local priority, seen = {}, {}
+    for _, key in ipairs(template.priority or {}) do
+        if where[key] and not seen[key] then
+            priority[#priority + 1] = key
+            seen[key] = true
+        end
+    end
+    for i = 1, ns.MAX_BUTTONS do
+        local key = slots[i] and SlotKey(slots[i])
+        if key and not seen[key] then
+            priority[#priority + 1] = key
+            seen[key] = true
+        end
+    end
+    template.priority = priority
+
+    local order = {}
+    for _, key in ipairs(priority) do
+        if where[key] <= count then
+            order[#order + 1] = where[key]
+        end
+    end
+    orderCache = order
+    return order
+end
+
+-- Moves the ability at `rank` one place up (-1) or down (+1). Allowed in combat: the glow
+-- isn't a protected frame.
+function ns:MovePriority(rank, step)
+    local order = ns:PriorityOrder()
+    local a, b = order[rank], order[rank + step]
+    if not a or not b then return end
+    local template = ActiveTemplate()
+    local keyA, keyB = SlotKey(template.slots[a]), SlotKey(template.slots[b])
+    local list = template.priority
+    local ia, ib
+    for n, key in ipairs(list) do
+        if key == keyA then ia = n elseif key == keyB then ib = n end
+    end
+    list[ia], list[ib] = list[ib], list[ia]
+    ns:PriorityChanged()
+    ns:UpdateButtons()
 end
 
 local function SlotLabel(slot)
@@ -114,7 +194,8 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.down:SetPoint("RIGHT", 0, 0)
         row.down:SetText("Down")
         row.down:SetScript("OnClick", function()
-            ns:SwapSlots(i, i + 1)
+            ns:MovePriority(i, 1)
+            list:Refresh()
         end)
 
         row.up = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
@@ -122,7 +203,8 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
         row.up:SetText("Up")
         row.up:SetScript("OnClick", function()
-            ns:SwapSlots(i, i - 1)
+            ns:MovePriority(i, -1)
+            list:Refresh()
         end)
 
         -- Per ability: usable-looking and glowing on its real triggers in any stance (for
@@ -131,7 +213,7 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.anyStance:SetSize(108, 20)
         row.anyStance:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
         row.anyStance:SetScript("OnClick", function()
-            local slot = ns.slots and ns.slots[i]
+            local slot = row.slot
             if not slot then return end
             slot.anyStance = not slot.anyStance or nil
             list:Refresh()
@@ -142,7 +224,7 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.popIn:SetSize(92, 20)
         row.popIn:SetPoint("RIGHT", row.anyStance, "LEFT", -4, 0)
         row.popIn:SetScript("OnClick", function()
-            local slot = ns.slots and ns.slots[i]
+            local slot = row.slot
             if not slot then return end
             slot.popIn = not slot.popIn or nil
             list:Refresh()
@@ -153,7 +235,7 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.missing:SetSize(136, 20)
         row.missing:SetPoint("RIGHT", row.popIn, "LEFT", -4, 0)
         row.missing:SetScript("OnClick", function()
-            local slot = ns.slots and ns.slots[i]
+            local slot = row.slot
             if not slot then return end
             slot.whenMissing = not slot.whenMissing or nil
             list:Refresh()
@@ -168,9 +250,10 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         list.rows[i] = row
     end
 
-    -- The scroll range follows the number of buttons.
+    -- The scroll range follows the number of abilities.
     function view:Refresh()
-        local hidden = math.max(0, ns.db.layout.numButtons - VISIBLE_ROWS)
+        local ranked = ns.slots and #ns:PriorityOrder() or 0
+        local hidden = math.max(0, ranked - VISIBLE_ROWS)
         bar:SetMinMaxValues(0, hidden)
         bar:SetShown(hidden > 0)
         if bar:GetValue() > hidden then bar:SetValue(hidden) end
@@ -178,20 +261,21 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         list:Refresh()
     end
 
+    -- Row r = the ability ranked r (empty bar slots have no rank).
     function list:Refresh()
-        local count = ns.db.layout.numButtons
+        local order = ns.slots and ns:PriorityOrder() or {}
+        local count = #order
         for i, row in ipairs(self.rows) do
-            if i <= count then
-                local slot = ns.slots and ns.slots[i]
+            local index = order[i]
+            local slot = index and ns.slots[index]
+            row.slot = slot
+            if slot then
                 local label, icon = SlotLabel(slot)
-                row.name:SetText(label)
+                row.name:SetText(label .. " |cff808080- button " .. index .. "|r")
                 row.icon:SetTexture(icon)
-                row.missing:SetEnabled(slot ~= nil)
-                row.missing:SetText("Only if missing: " .. ((slot and slot.whenMissing) and "|cff00ff00On|r" or "|cffff6060Off|r"))
-                row.popIn:SetEnabled(slot ~= nil)
-                row.popIn:SetText("Pop-in: " .. ((slot and slot.popIn) and "|cff00ff00On|r" or "|cffff6060Off|r"))
-                row.anyStance:SetEnabled(slot ~= nil)
-                row.anyStance:SetText("Any stance: " .. ((slot and slot.anyStance) and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.missing:SetText("Only if missing: " .. (slot.whenMissing and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.popIn:SetText("Pop-in: " .. (slot.popIn and "|cff00ff00On|r" or "|cffff6060Off|r"))
+                row.anyStance:SetText("Any stance: " .. (slot.anyStance and "|cff00ff00On|r" or "|cffff6060Off|r"))
                 row.up:SetEnabled(i > 1)
                 row.down:SetEnabled(i < count)
                 row:Show()
@@ -256,9 +340,9 @@ function ns:CreateHighlights()
         end
         local own = CreateFrame("Frame", nil, parent)
         own:SetAllPoints(ns.holder)
-        CreateGlow(own, ns.buttons[k])
+        local glow = CreateGlow(own, ns.buttons[k])
         own:Hide()
-        chains[k] = { gates = gates, own = own }
+        chains[k] = { gates = gates, own = own, glow = glow, button = k }
     end
 end
 
@@ -449,21 +533,31 @@ ns.SetOwn = SetOwn -- shared with the interrupt alert (Interrupt.lua)
 function ns:UpdateHighlights()
     local layout = ns.db.layout
     local enabled = layout.highlight -- also while unlocked (e.g. while moving the stance indicator)
+    if not ns.slots then return end -- not logged in yet
 
+    local order = ns:PriorityOrder()
     local states = {}
-    for j, btn in ipairs(ns.buttons) do
-        states[j] = SlotState(btn, layout)
+    for _, index in ipairs(order) do
+        states[index] = SlotState(ns.buttons[index], layout)
     end
 
-    for k, chain in ipairs(chains) do
-        local btn = ns.buttons[k]
-        if not enabled or not btn.slot or not btn:IsShown() then
+    -- Chain r belongs to the ability ranked r; its gates to the abilities ranked above it.
+    for r, chain in ipairs(chains) do
+        local index = order[r]
+        local btn = index and ns.buttons[index]
+        if not enabled or not btn or not btn.slot or not btn:IsShown() then
             chain.own:Hide()
         else
-            for j, gate in ipairs(chain.gates) do
-                SetGate(gate, states[j], ns.buttons[j])
+            if chain.button ~= index then
+                chain.button = index
+                chain.glow:ClearAllPoints()
+                chain.glow:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, 3)
+                chain.glow:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
             end
-            SetOwn(chain.own, states[k], btn)
+            for j, gate in ipairs(chain.gates) do
+                SetGate(gate, states[order[j]], ns.buttons[order[j]])
+            end
+            SetOwn(chain.own, states[index], btn)
             chain.own:Show()
         end
     end

@@ -278,7 +278,7 @@ end
 local function BuildPriority(page)
     -- The list spans the full width (each row has a name, "Only if missing", Up and Down).
     local top = Column(page, PADDING)
-    Header(top, "Priority (top = most important = leftmost button)")
+    Header(top, "Glow priority (top = most important; separate from the bar order)")
     local list = ns:CreatePriorityList(page, top.x, top.y, WIDTH - 2 * PADDING)
     table.insert(controls.refreshers, list)
     local below = top.y - list:GetHeight() - 10
@@ -293,7 +293,7 @@ local function BuildPriority(page)
 
     local right = Column(page, PADDING + COLUMN + GAP)
     right.y = below
-    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute). \"Any stance\": for stance-dance macros; never greyed for the stance, glows on the real trigger (Overpower after a dodge, Revenge after a block/dodge/parry, Execute below 20%).\n\nThe order is also the bar order. It can't change during combat, and buttons can't slide over or swap spells mid-fight (WoW freezes them in combat).", 160)
+    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute). \"Any stance\": for stance-dance macros; never greyed for the stance, glows on the real trigger (Overpower after a dodge, Revenge after a block/dodge/parry, Execute below 20%).\n\nThis order only decides the glow; it can change even in combat. Where buttons sit is separate: rearrange them by dragging on the bar while it's unlocked (out of combat).", 160)
     return math.min(left.y, right.y)
 end
 

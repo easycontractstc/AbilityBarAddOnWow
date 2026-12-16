@@ -447,6 +447,7 @@ end
 
 function ns:SetSlot(index, slot)
     ns.slots[index] = slot
+    ns:PriorityChanged()
     local btn = ns.buttons[index]
     btn.slot = slot
     ns:ApplySlotAttributes(btn, slot)
@@ -467,6 +468,7 @@ end
 function ns:RefreshSlots()
     ns.slots = ns:GetSlots()
     ns.plateSlots = ns:GetPlateSlots()
+    ns:PriorityChanged()
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
         ns:ApplySlotAttributes(btn, btn.slot)
