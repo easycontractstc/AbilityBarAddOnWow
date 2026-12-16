@@ -76,6 +76,7 @@ local function DoLayout()
         SetShown(btn, i <= count and (btn.slot ~= nil or not layout.locked))
     end
 
+    ns:UpdateClickRegistration() -- locking/unlocking changes how clicks register
     ns:LayoutPowerBar(layout)
     ns:LayoutStanceIcon(layout)
     ns:SyncTemplates(layout) -- bar templates + their tab button

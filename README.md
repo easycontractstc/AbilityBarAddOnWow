@@ -26,6 +26,8 @@ attached to it. It appears when you target an enemy.
    middle of the screen with empty **+** slots.
 2. Drag spells (spellbook), macros (macro window) or items (bags) onto the slots. Each
    ability can be on the bar once; dropping one that's already there moves it.
+   While the bar is unlocked (or while you hold Shift on a locked bar, out of combat),
+   pressing a button to drag it never casts it. Entering combat restores normal clicks.
 3. Drag the grey enemy bar to where you want it.
 4. Lock it (right-click the minimap button again, or `/abb lock`). Abilities are saved per
    character and per spec.

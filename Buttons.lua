@@ -74,11 +74,18 @@ function ns:ClickMode()
     return keyDown and "AnyDown" or "AnyUp"
 end
 
-function ns:UpdateClickRegistration()
+-- While you're arranging the bar (unlocked, or holding Shift to drag on a locked bar) the
+-- main buttons ignore mouse-down, so pressing to drag never casts. With "cast on key down"
+-- on, a click then does nothing; with it off, clicks still cast on release as usual.
+-- Entering combat always restores normal clicks (`entering`: called as combat starts,
+-- the last moment buttons can still be changed).
+function ns:UpdateClickRegistration(entering)
     ns:RunOutOfCombat("clicks", function()
         local mode = ns:ClickMode()
+        local arranging = not ns.db.layout.locked or IsShiftKeyDown()
+        local mainMode = (arranging and not entering) and "AnyUp" or mode
         for _, btn in ipairs(ns.buttons) do
-            btn:RegisterForClicks(mode)
+            btn:RegisterForClicks(mainMode)
         end
         if ns.UpdatePlateClickRegistration then
             ns:UpdatePlateClickRegistration(mode)

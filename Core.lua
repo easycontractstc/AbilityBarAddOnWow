@@ -146,9 +146,11 @@ function ns:PLAYER_REGEN_ENABLED()
         pending[key] = nil
         fn()
     end
+    self:UpdateClickRegistration() -- back to "arranging" clicks if unlocked / Shift held
 end
 
 function ns:PLAYER_REGEN_DISABLED()
+    self:UpdateClickRegistration(true) -- normal clicks for the fight, even if unlocked
     if not self.db.layout.locked then
         Print("The bar is still unlocked. Type /abb lock after combat.")
     end
@@ -241,6 +243,7 @@ function ns:ADDON_LOADED(loadedName)
     self:RegisterEvent("UPDATE_MACROS")
     self:RegisterEvent("SPELLS_CHANGED")
     self:RegisterEvent("CVAR_UPDATE")
+    self:RegisterEvent("MODIFIER_STATE_CHANGED")
 
     -- Dual-spec change events differ between clients; register whichever exist.
     self.ACTIVE_TALENT_GROUP_CHANGED = OnSpecChanged
@@ -276,6 +279,13 @@ end
 -- "Cast on key down" decides whether buttons react on mouse-down or mouse-up.
 function ns:CVAR_UPDATE()
     self:UpdateClickRegistration()
+end
+
+-- Shift on a locked bar means "drag to rearrange or remove": don't cast on mouse-down.
+function ns:MODIFIER_STATE_CHANGED(key)
+    if (key == "LSHIFT" or key == "RSHIFT") and self.db.layout.locked and not InCombatLockdown() then
+        self:UpdateClickRegistration()
+    end
 end
 
 function ns:SPELLS_CHANGED()
