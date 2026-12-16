@@ -120,6 +120,11 @@ function ns:DecorateButton(btn)
     btn.count = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
 
+    -- Proc countdown (Overpower, Revenge, Victory Rush...): seconds left to use it.
+    btn.procText = overlay:CreateFontString(nil, "OVERLAY")
+    btn.procText:SetPoint("TOP", 0, -1)
+    btn.procText:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+
     btn.empty = overlay:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
     btn.empty:SetPoint("CENTER")
     btn.empty:SetText("+")
@@ -130,6 +135,29 @@ function ns:StyleCountdown(btn, size)
     local text = btn.cooldown.GetCountdownFontString and btn.cooldown:GetCountdownFontString()
     if text then
         text:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
+    end
+    if btn.procText then
+        btn.procText:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.34)), "OUTLINE")
+    end
+end
+
+-- Shows the seconds left in a proc window inside the button, colored by urgency.
+local function ShowProcTimer(btn, left)
+    if not left or not ns.db.layout.procTimer then
+        btn.procText:SetText("")
+        return
+    end
+    if left < 10 then
+        btn.procText:SetFormattedText("%.1f", left)
+    else
+        btn.procText:SetText(tostring(math.floor(left)))
+    end
+    if left > 3 then
+        btn.procText:SetTextColor(1, 0.82, 0) -- yellow
+    elseif left > 1.5 then
+        btn.procText:SetTextColor(1, 0.5, 0.05) -- orange
+    else
+        btn.procText:SetTextColor(1, 0.15, 0.1) -- red: use it now
     end
 end
 
@@ -188,6 +216,7 @@ function ns:UpdateButton(btn)
         btn.icon:SetTexture(nil)
         btn.empty:SetShown(not layout.locked and not btn.isPlate)
         btn.count:SetText("")
+        btn.procText:SetText("")
         btn:SetAlpha(1)
         return
     end
@@ -200,8 +229,13 @@ function ns:UpdateButton(btn)
     local unit = btn.unit or ns.enemyUnit or "target"
     local usable, noPower, inRange = true, false, nil
     btn.healthGate = nil
+    btn.procText:SetText("") -- spells set it again below
     if kind == "spell" then
         usable, noPower = C.IsSpellUsable(ref)
+        local procName = C.GetSpellInfo(ref)
+        ns:NoteProcUsable(procName, usable or noPower)
+        local procLeft = ns:ProcRemaining(procName)
+        ShowProcTimer(btn, (procLeft and (usable or noPower or slot.anyStance)) and procLeft or nil)
         -- "Any stance" (AnyStance.lua): the game calls it unusable, most likely the stance;
         -- use the ability's real conditions instead, since your macro switches stance.
         if slot.anyStance and not usable and not noPower then

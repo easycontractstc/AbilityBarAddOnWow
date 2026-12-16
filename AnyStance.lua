@@ -25,6 +25,39 @@ local windows = {} -- [spell name] = time the window closes
 -- Abilities that open for a few seconds after something happens.
 local REACTIVE = { ["Overpower"] = true, ["Revenge"] = true }
 
+-- Proc windows for the countdown shown inside the button: seconds the ability stays
+-- usable after it opens.
+local PROC_WINDOW = {
+    ["Overpower"] = 5, ["Revenge"] = 5, ["Victory Rush"] = 20,
+    ["Riposte"] = 5, ["Counterattack"] = 5, ["Mongoose Bite"] = 5,
+}
+
+local wasUsable = {} -- [spell name] = what the game said last time
+
+-- The game's own usable answer for a proc ability: when it turns usable and no window is
+-- open (e.g. Victory Rush after a kill, or a dodge we didn't see), open one.
+function ns:NoteProcUsable(name, usable)
+    local length = name and PROC_WINDOW[name]
+    if not length then return end
+    if usable and not wasUsable[name] then
+        local closes = windows[name]
+        if not closes or GetTime() >= closes then
+            windows[name] = GetTime() + length
+        end
+    end
+    wasUsable[name] = usable and true or false
+end
+
+-- Seconds left in an ability's proc window, or nil.
+function ns:ProcRemaining(name)
+    local closes = name and windows[name]
+    if closes then
+        local left = closes - GetTime()
+        if left > 0 then return left end
+    end
+    return nil
+end
+
 -- Abilities that need the target below a health share.
 local HEALTH_GATED = { ["Execute"] = 0.2 }
 

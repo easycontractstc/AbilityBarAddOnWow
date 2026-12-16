@@ -50,6 +50,11 @@ targeting). The bar shows for that enemy too, before you actually target it, and
 bar shows its name, health and casts. Your real target always takes priority. Turn off in
 the General tab or with `/abb soft off`.
 
+**Proc countdown.** Overpower, Revenge (5 s) and Victory Rush (20 s) show the seconds left to
+use them at the top of the button: yellow, orange under 3 s, red under 1.5 s. The window
+starts from the dodge/block/parry (any stance) or when the game reports the ability usable.
+Toggle in the Appearance tab or `/abb proctimer`.
+
 **After a kill** the bar stays for a few seconds (default 8) instead of vanishing.
 
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities

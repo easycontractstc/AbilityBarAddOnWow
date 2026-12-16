@@ -53,6 +53,7 @@ ns.defaults = {
         lingerTime = 8, -- seconds the bar stays after your target dies (0 = hide at once)
         interruptAlert = true, -- red glow on ready interrupts while the target casts
         softTarget = true, -- also show for the game's pre-selected ("soft") enemy
+        procTimer = true, -- countdown inside proc abilities (Overpower, Revenge, Victory Rush)
     },
     minimap = {
         hide = false,
