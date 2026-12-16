@@ -278,9 +278,45 @@ end
 local function BuildPriority(page)
     -- The list spans the full width (each row has a name, "Only if missing", Up and Down).
     local top = Column(page, PADDING)
+    local fullWidth = WIDTH - 2 * PADDING
+
+    -- Template picker: edit any template's priority and per-ability switches without
+    -- switching the bar to it. Starts on (and follows) the active template.
+    Header(top, "Template")
+    local picker = { buttons = {} }
+    local MAX_SHOWN = ns.MAX_TEMPLATES
+    local pickWidth = math.floor((fullWidth - (MAX_SHOWN - 1) * 4) / MAX_SHOWN)
+    for n = 1, MAX_SHOWN do
+        local btn = Button(page, "", pickWidth, function()
+            local _, active = ns:Templates()
+            picker.list:SetTemplate(n ~= active and n or nil)
+            picker:Refresh()
+        end)
+        btn:SetPoint("TOPLEFT", top.x + (n - 1) * (pickWidth + 4), top.y)
+        picker.buttons[n] = btn
+    end
+    top.y = top.y - 28
+    function picker:Refresh()
+        if not ns.slots then return end -- not logged in yet
+        local templates, active = ns:Templates()
+        local shown = (self.list.selected and templates[self.list.selected]) and self.list.selected or active
+        for n, btn in ipairs(self.buttons) do
+            local template = templates[n]
+            if template then
+                btn:SetText(template.name .. (n == active and " |cff00ff00(active)|r" or ""))
+                if n == shown then btn:LockHighlight() else btn:UnlockHighlight() end
+                btn:Show()
+            else
+                btn:Hide()
+            end
+        end
+    end
+
     Header(top, "Glow priority (top = most important; separate from the bar order)")
-    local list = ns:CreatePriorityList(page, top.x, top.y, WIDTH - 2 * PADDING)
+    local list = ns:CreatePriorityList(page, top.x, top.y, fullWidth)
+    picker.list = list
     table.insert(controls.refreshers, list)
+    table.insert(controls.refreshers, picker)
     local below = top.y - list:GetHeight() - 10
 
     local left = Column(page, PADDING)
@@ -293,7 +329,7 @@ local function BuildPriority(page)
 
     local right = Column(page, PADDING + COLUMN + GAP)
     right.y = below
-    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute). \"Any stance\": for stance-dance macros; never greyed for the stance, glows on the real trigger (Overpower after a dodge, Revenge after a block/dodge/parry, Execute below 20%).\n\nThis order only decides the glow; it can change even in combat. Where buttons sit is separate: rearrange them by dragging on the bar while it's unlocked (out of combat).", 160)
+    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute). \"Any stance\": for stance-dance macros; never greyed for the stance, glows on the real trigger (Overpower after a dodge, Revenge after a block/dodge/parry, Execute below 20%).\n\nPick a template above to edit its own priority and switches without switching to it. This order only decides the glow; it can change even in combat. Where buttons sit is separate: rearrange them by dragging on the bar while it's unlocked (out of combat).", 185)
     return math.min(left.y, right.y)
 end
 

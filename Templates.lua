@@ -17,6 +17,7 @@
 local _, ns = ...
 
 local MAX_TEMPLATES = 5
+ns.MAX_TEMPLATES = MAX_TEMPLATES
 local TAB_NAME = "AbilityBarTemplateTab"
 
 local tab

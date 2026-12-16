@@ -66,7 +66,9 @@ Toggle in the Appearance tab or `/abb proctimer`.
 **Priority and next-ability glow.** In the Priority tab, order your main-bar abilities
 (top = most important). This glow priority is separate from where buttons sit: rearrange
 the bar by dragging while unlocked and the priority stays the same. Each template keeps
-its own priority, and it can be changed even in combat. During a
+its own priority, and it can be changed even in combat. The **Template** buttons at the top
+of the Priority tab pick which template you're editing (priority and per-ability
+switches), without switching the bar to it. During a
 fight the highest-priority ability that's ready (off cooldown, affordable, usable, in range)
 gets a gold glow, so you always know what to click next. Being short on rage doesn't skip
 it (the glow waits) unless you turn "Wait for rage" off. Buttons can't slide over or swap

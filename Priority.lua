@@ -54,16 +54,18 @@ local function ActiveTemplate()
     return rec.templates[rec.active]
 end
 
-local orderCache -- button indices, highest priority first (shown slots only)
+-- [template] = button indices, highest priority first (shown slots only)
+local orderCache = setmetatable({}, { __mode = "k" })
 
 -- Something changed (abilities, template, number of buttons, priority): rebuild.
 function ns:PriorityChanged()
-    orderCache = nil
+    wipe(orderCache)
 end
 
-function ns:PriorityOrder()
-    if orderCache then return orderCache end
-    local template = ActiveTemplate()
+-- The priority order of `template` (default: the active one, which the glow uses).
+function ns:PriorityOrder(template)
+    template = template or ActiveTemplate()
+    if orderCache[template] then return orderCache[template] end
     local slots = template.slots
     local count = ns.db.layout.numButtons
 
@@ -101,17 +103,17 @@ function ns:PriorityOrder()
             order[#order + 1] = where[key]
         end
     end
-    orderCache = order
+    orderCache[template] = order
     return order
 end
 
--- Moves the ability at `rank` one place up (-1) or down (+1). Allowed in combat: the glow
--- isn't a protected frame.
-function ns:MovePriority(rank, step)
-    local order = ns:PriorityOrder()
+-- Moves the ability at `rank` one place up (-1) or down (+1) in `template` (default: the
+-- active one). Allowed in combat: the glow isn't a protected frame.
+function ns:MovePriority(rank, step, template)
+    template = template or ActiveTemplate()
+    local order = ns:PriorityOrder(template)
     local a, b = order[rank], order[rank + step]
     if not a or not b then return end
-    local template = ActiveTemplate()
     local keyA, keyB = SlotKey(template.slots[a]), SlotKey(template.slots[b])
     local list = template.priority
     local ia, ib
@@ -148,6 +150,17 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
     local view = CreateFrame("ScrollFrame", nil, parent)
     view:SetPoint("TOPLEFT", x, y)
     view:SetSize(fullWidth, viewHeight)
+
+    -- Which template the list edits: one picked in the settings, or else the active one.
+    function view:SetTemplate(n)
+        self.selected = n
+        self:Refresh()
+    end
+    function view:Template()
+        if not ns.slots then return nil end -- not logged in yet
+        local templates, active = ns:Templates()
+        return templates[self.selected or active] or templates[active]
+    end
 
     local width = fullWidth - SCROLLBAR - 4
     local list = CreateFrame("Frame", nil, view)
@@ -200,7 +213,7 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.down:SetPoint("RIGHT", 0, 0)
         row.down:SetText("Down")
         row.down:SetScript("OnClick", function()
-            ns:MovePriority(i, 1)
+            ns:MovePriority(i, 1, view:Template())
             list:Refresh()
         end)
 
@@ -209,7 +222,7 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
         row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
         row.up:SetText("Up")
         row.up:SetScript("OnClick", function()
-            ns:MovePriority(i, -1)
+            ns:MovePriority(i, -1, view:Template())
             list:Refresh()
         end)
 
@@ -258,7 +271,8 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
 
     -- The scroll range follows the number of abilities.
     function view:Refresh()
-        local ranked = ns.slots and #ns:PriorityOrder() or 0
+        local template = view:Template()
+        local ranked = template and #ns:PriorityOrder(template) or 0
         local hidden = math.max(0, ranked - VISIBLE_ROWS)
         bar:SetMinMaxValues(0, hidden)
         bar:SetShown(hidden > 0)
@@ -269,11 +283,12 @@ function ns:CreatePriorityList(parent, x, y, fullWidth)
 
     -- Row r = the ability ranked r (empty bar slots have no rank).
     function list:Refresh()
-        local order = ns.slots and ns:PriorityOrder() or {}
+        local template = view:Template()
+        local order = template and ns:PriorityOrder(template) or {}
         local count = #order
         for i, row in ipairs(self.rows) do
             local index = order[i]
-            local slot = index and ns.slots[index]
+            local slot = index and template.slots[index]
             row.slot = slot
             if slot then
                 local label, icon = SlotLabel(slot)
