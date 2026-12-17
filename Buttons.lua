@@ -395,6 +395,45 @@ function ns:PickupSlot(slot)
     end
 end
 
+-- How many of your macros (account + character) have this name. The bar refers to macros
+-- by name, like the game's /click and macro attributes, so two macros with one name are
+-- ambiguous: the game always uses the first.
+function ns:MacroNameCount(name)
+    if not (GetNumMacros and GetMacroInfo) then return 1 end
+    local numAccount, numCharacter = GetNumMacros()
+    local first = MAX_ACCOUNT_MACROS or 120
+    local count = 0
+    for i = 1, numAccount or 0 do
+        if GetMacroInfo(i) == name then count = count + 1 end
+    end
+    for i = first + 1, first + (numCharacter or 0) do
+        if GetMacroInfo(i) == name then count = count + 1 end
+    end
+    return count
+end
+
+local function DuplicateMacroWarning(name)
+    ns.Print(("|cffff6060You have %d macros named \"%s\".|r The bar finds macros by name, so it always uses the first one. Rename the other one in the macro window (e.g. after the spell it casts), then drag it again."):format(ns:MacroNameCount(name), name))
+end
+
+-- At login / when macros change: warn once per name about bar macros with a shared name.
+local warnedDuplicates = {}
+function ns:CheckDuplicateMacros()
+    local rec = ns.SpecRecord()
+    local lists = { rec.plateSlots }
+    for _, template in ipairs(rec.templates) do lists[#lists + 1] = template.slots end
+    for _, slots in ipairs(lists) do
+        for i = 1, ns.MAX_BUTTONS do
+            local slot = slots[i]
+            if slot and slot.kind == "macro" and not warnedDuplicates[slot.name]
+                and ns:MacroNameCount(slot.name) > 1 then
+                warnedDuplicates[slot.name] = true
+                DuplicateMacroWarning(slot.name)
+            end
+        end
+    end
+end
+
 -- What's on the cursor, as a slot (spell, macro or item), or nil.
 local function SlotFromCursor()
     local kind, a, b, c = GetCursorInfo()
@@ -427,6 +466,12 @@ function ns:DropInto(slots, index, set)
     local new = SlotFromCursor()
     if not new then
         ns.Print("Only spells, macros and items can go on the bar.")
+        return
+    end
+
+    -- Two macros with this name: the bar couldn't tell them apart. Leave it on the cursor.
+    if new.kind == "macro" and ns:MacroNameCount(new.name) > 1 then
+        DuplicateMacroWarning(new.name)
         return
     end
 

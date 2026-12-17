@@ -345,6 +345,7 @@ end
 -- re-applies what each button casts (only possible out of combat).
 function ns:UPDATE_MACROS()
     OnSpecChanged()
+    if self.slots then self:CheckDuplicateMacros() end
 end
 
 -- "Cast on key down" decides whether buttons react on mouse-down or mouse-up.
