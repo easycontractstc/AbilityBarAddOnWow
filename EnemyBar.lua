@@ -39,7 +39,10 @@ end
 local function UnitColor(unit)
     if UnitIsPlayer(unit) then
         local _, class = UnitClass(unit)
-        local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        -- The game can hide an enemy player's class (e.g. a pre-selected one). A hidden
+        -- value can't be used to look up a color, so fall through to hostile/neutral.
+        local hidden = issecretvalue and issecretvalue(class)
+        local color = not hidden and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if color then
             return color.r, color.g, color.b
         end
