@@ -64,6 +64,17 @@ function C.IsSpellUsable(spell)
     return true, false
 end
 
+-- True while the spell is queued (Heroic Strike waiting for the next swing) or being cast.
+function C.IsCurrentSpell(spell)
+    if C_Spell and C_Spell.IsCurrentSpell then
+        return C_Spell.IsCurrentSpell(spell)
+    end
+    if IsCurrentSpell then
+        return IsTrue(IsCurrentSpell(LegacySpellArg(spell)))
+    end
+    return false
+end
+
 -- Returns true (in range), false (out of range) or nil (no range / no target).
 function C.IsSpellInRange(spell, unit)
     if C_Spell and C_Spell.IsSpellInRange then

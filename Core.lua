@@ -58,6 +58,7 @@ ns.defaults = {
         hideOnCooldown = false, -- abilities on cooldown disappear (slot stays in place)
         cooldownFadeIn = true, -- faded cooldown icons fill back in as the cooldown runs out
         lingerTime = 8, -- seconds the bar stays after your target dies (0 = hide at once)
+        queuedGlow = true, -- steady glow on queued next-swing abilities (Heroic Strike, Cleave)
         interruptAlert = true, -- red glow on ready interrupts while the target casts
         softTarget = true, -- also show for the game's pre-selected ("soft") enemy
         procTimer = true, -- countdown inside proc abilities (Overpower, Revenge, Victory Rush)

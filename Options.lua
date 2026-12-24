@@ -325,6 +325,7 @@ local function BuildPriority(page)
     Toggle(left, "Glow on the highest-priority ready ability", "highlight")
     Toggle(left, "Out of range counts as not ready", "highlightRange")
     Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+    Toggle(left, "Hold glow while queued (Heroic Strike, Cleave)", "queuedGlow")
     Toggle(left, "Red glow on ready interrupts during enemy casts", "interruptAlert")
 
     local right = Column(page, PADDING + COLUMN + GAP)

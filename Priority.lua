@@ -310,7 +310,8 @@ end
 
 -- Glow -------------------------------------------------------------------------------
 
-local function CreateGlow(parent, button)
+-- `steady`: no pulse (the "queued" glow).
+local function CreateGlow(parent, button, steady)
     local glow = CreateFrame("Frame", nil, parent)
     glow:SetPoint("TOPLEFT", button, "TOPLEFT", -3, 3)
     glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -3)
@@ -338,6 +339,8 @@ local function CreateGlow(parent, button)
     wash:SetColorTexture(GLOW[1], GLOW[2], GLOW[3], 0.2)
     wash:SetBlendMode("ADD")
 
+    if steady then return glow end
+
     -- Gentle pulse so it catches the eye.
     local pulse = glow:CreateAnimationGroup()
     pulse:SetLooping("BOUNCE")
@@ -347,6 +350,17 @@ local function CreateGlow(parent, button)
     fade:SetDuration(0.6)
     pulse:Play()
     return glow
+end
+
+-- Steady gold glow on a queued next-swing ability (Heroic Strike, Cleave), held from your
+-- click until the swing. Made the first time a button needs it.
+function ns:ShowQueuedGlow(btn, shown)
+    if shown and not btn.queuedGlow then
+        btn.queuedGlow = CreateGlow(btn, btn, true)
+    end
+    if btn.queuedGlow then
+        btn.queuedGlow:SetShown(shown)
+    end
 end
 
 function ns:CreateHighlights()
@@ -492,8 +506,14 @@ function ns:AuraStatus()
 end
 
 -- "ready", "notready", or "cooldown" (= ready unless the hidden cooldown is running).
-local function SlotState(btn, layout)
+-- `swingQueued`: a next-swing ability is waiting for your swing.
+local function SlotState(btn, layout, swingQueued)
     if not btn.slot or not btn:IsShown() or not btn.resolvedKind then
+        return "notready"
+    end
+    -- Only one ability can wait for the swing: the queued one needs no more clicks, and
+    -- clicking another (Cleave over Heroic Strike) would replace it. The glow skips both.
+    if swingQueued and btn.nextSwing then
         return "notready"
     end
     -- "Only if missing": your debuff from it is already on the target, so it isn't needed.
@@ -557,9 +577,13 @@ function ns:UpdateHighlights()
     if not ns.slots then return end -- not logged in yet
 
     local order = ns:PriorityOrder()
+    local swingQueued = false
+    for _, index in ipairs(order) do
+        swingQueued = swingQueued or ns.buttons[index].queued
+    end
     local states = {}
     for _, index in ipairs(order) do
-        states[index] = SlotState(ns.buttons[index], layout)
+        states[index] = SlotState(ns.buttons[index], layout, swingQueued)
     end
 
     -- Chain r belongs to the ability ranked r; its gates to the abilities ranked above it.

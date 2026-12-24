@@ -42,6 +42,7 @@ local TOGGLES = {
     waitrage = { key = "highlightWaitPower", label = "Glow waits for rage (doesn't skip to cheaper abilities)" },
     hidecd = { key = "hideOnCooldown", label = "Hide abilities while on cooldown" },
     fadein = { key = "cooldownFadeIn", label = "Cooldown icons fade back in gradually" },
+    queued = { key = "queuedGlow", label = "Hold the glow while queued (Heroic Strike, Cleave)" },
     interrupt = { key = "interruptAlert", label = "Red glow on ready interrupts during enemy casts" },
     soft = { key = "softTarget", label = "Also show for the pre-selected (soft) enemy" },
     proctimer = { key = "procTimer", label = "Countdown on procs (Overpower, Revenge, Victory Rush)" },
@@ -123,6 +124,7 @@ local function Help()
     Print(("  /abb linger <0-15>  [%s]  seconds the bar stays after a kill   /abb interrupt on|off  [%s]  interrupt alert"):format(
         ShowValue(NUMBERS.linger), layout.interruptAlert and "on" or "off"))
     Print(("  /abb soft on|off  [%s]  also show for the game's pre-selected (soft) enemy"):format(layout.softTarget and "on" or "off"))
+    Print(("  /abb queued on|off  [%s]  hold the glow while Heroic Strike/Cleave is queued"):format(layout.queuedGlow and "on" or "off"))
     Print(("  /abb proctimer on|off  [%s]  countdown on procs (Overpower, Revenge, Victory Rush)"):format(layout.procTimer and "on" or "off"))
     Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))

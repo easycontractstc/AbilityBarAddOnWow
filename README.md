@@ -81,6 +81,10 @@ in place; "Hide abilities while on cooldown" makes it invisible meanwhile. Per a
 it count only while your debuff from it (e.g. Rend) isn't on the target. "Pop-in"
 makes an ability invisible until the game says it's usable (Overpower, Revenge, Execute).
 
+**Queued abilities.** Heroic Strike and Cleave (also Maul and Raptor Strike) wait for your
+next weapon swing. From your click until the swing lands, the button holds a steady gold
+glow, while the pulsing next-ability glow moves on to what to click next.
+
 **Any stance** (per ability, for your own stance-dance macros): the game reports
 stance-bound abilities as unusable in the wrong stance; with this on they're never greyed
 for the stance, and the glow/pop-in use the real trigger instead: Overpower for 5 s after
@@ -149,6 +153,7 @@ has its own `WTF` folder, so settings don't travel between computers.
 | `/abb waitrage on\|off` | Glow stays on your top ability while you build rage (default on) |
 | `/abb hidecd on\|off` | Abilities disappear while on cooldown (their slot stays in place) |
 | `/abb linger <0-15>` | Seconds the bar stays after your target dies (default 8; 0 = hide at once) |
+| `/abb queued on\|off` | Steady gold glow on Heroic Strike / Cleave while queued for the next swing |
 | `/abb interrupt on\|off` | Red glow on ready interrupts while your target casts something interruptible |
 | `/abb fadein on\|off` | Faded cooldown icons fill back in gradually as the cooldown runs out (default on) |
 | `/abb auras` | For "Only if missing" abilities: is your debuff on the target (or hidden by the game)? |

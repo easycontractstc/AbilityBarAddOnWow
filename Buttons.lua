@@ -213,13 +213,28 @@ function ns:UpdateCooldowns()
     end
 end
 
+-- Queued abilities ------------------------------------------------------------
+
+-- "On next swing" abilities: clicking one queues it until your weapon swings. Only these
+-- hold the glow; other spells also count as "current" for a moment while they're cast.
+local NEXT_SWING = {
+    ["Heroic Strike"] = true, ["Cleave"] = true, ["Maul"] = true, ["Raptor Strike"] = true,
+}
+
+-- Is this ability queued right now? Asked by name (any rank) and by what the slot points at.
+local function IsQueued(name, ref)
+    return (name and NEXT_SWING[name] and (C.IsCurrentSpell(name) or C.IsCurrentSpell(ref))) and true or false
+end
+
 -- Everything else (every 0.1 s while visible) --------------------------------
 
 function ns:UpdateButton(btn)
     local slot = btn.slot
     local layout = ns.db.layout
 
+    btn.queued, btn.nextSwing = false, false
     if not slot then
+        ns:ShowQueuedGlow(btn, false)
         btn.icon:SetTexture(nil)
         btn.empty:SetShown(not layout.locked and not btn.isPlate)
         btn.count:SetText("")
@@ -240,6 +255,8 @@ function ns:UpdateButton(btn)
     if kind == "spell" then
         usable, noPower = C.IsSpellUsable(ref)
         local procName = C.GetSpellInfo(ref)
+        btn.nextSwing = procName and NEXT_SWING[procName] or false
+        btn.queued = layout.queuedGlow and IsQueued(procName, ref)
         ns:NoteProcUsable(procName, usable or noPower)
         local procLeft = ns:ProcRemaining(procName)
         ShowProcTimer(btn, (procLeft and (usable or noPower or slot.anyStance)) and procLeft or nil)
@@ -277,6 +294,8 @@ function ns:UpdateButton(btn)
     else
         btn.count:SetText("")
     end
+
+    ns:ShowQueuedGlow(btn, btn.queued)
 
     -- Remembered for the priority glow (Priority.lua). "Usable but short on power" is kept
     -- apart, so the glow can wait for rage instead of skipping to a cheaper ability.
@@ -320,7 +339,9 @@ function ns:UpdateButton(btn)
     if btn.healthGate and usable then
         readyAlpha = ns:HealthGateValue(btn.healthGate, 1, (slot.popIn and layout.locked) and 0 or fade)
     end
-    if btn.fadeDuration then
+    if btn.queued then
+        btn:SetAlpha(1) -- stays bright until the swing, even if your rage drops meanwhile
+    elseif btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us. With
         -- the gradual fade-in, the on-cooldown opacity is the remaining share of the
         -- cooldown run through a curve (100% left = faded, 0% left = fully visible); the
