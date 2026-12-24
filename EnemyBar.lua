@@ -12,7 +12,19 @@ local _, ns = ...
 local C = ns.C
 
 local BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
+-- The enemy shown: your target, or (with the setting on) the game's "soft" enemy - the one
+-- it pre-selects as you approach and face it - while you have no target.
 local UNIT = "target"
+
+function ns:RefreshEnemyUnit()
+    if not UnitExists("target") and ns.db.layout.softTarget and UnitExists("softenemy") then
+        UNIT = "softenemy"
+    else
+        UNIT = "target"
+    end
+    ns.enemyUnit = UNIT
+    return UNIT
+end
 
 local root, health, cast
 
@@ -27,7 +39,10 @@ end
 local function UnitColor(unit)
     if UnitIsPlayer(unit) then
         local _, class = UnitClass(unit)
-        local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        -- The game can hide an enemy player's class (e.g. a pre-selected one). A hidden
+        -- value can't be used to look up a color, so fall through to hostile/neutral.
+        local hidden = issecretvalue and issecretvalue(class)
+        local color = not hidden and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if color then
             return color.r, color.g, color.b
         end
@@ -168,6 +183,7 @@ local function StartCastModern(channel)
     cast.text:SetText(displayName)
     cast.time:SetText("")
     ColorCast(notInterruptible)
+    cast.notInterruptible = notInterruptible -- may be secret: only handed back to the game
     cast.modern = true
     cast.active = true
     cast:Show()
@@ -203,6 +219,7 @@ function ns:StartCast(channel)
     cast.icon:SetTexture(icon)
     cast.text:SetText(name or text)
     ColorCast(notInterruptible)
+    cast.notInterruptible = notInterruptible -- may be secret: only handed back to the game
     cast.active = true
     cast:Show()
 end
@@ -267,7 +284,8 @@ local castStop = {
 }
 
 local function OnEvent(_, event, unit)
-    if event == "PLAYER_TARGET_CHANGED" then
+    if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_SOFT_ENEMY_CHANGED" then
+        ns:RefreshEnemyUnit()
         ns:UpdateHealth()
         ns:UpdateCast()
         return
@@ -305,6 +323,34 @@ function ns:CreateEnemyBar()
         ns:SavePosition()
     end)
     ns.root = root
+
+    -- Visibility (state set by the game from conditions, see Layout.lua): "show" and
+    -- "linger" (target just died) show the bar, "hide" hides it. Runs securely, so it works
+    -- in combat.
+    root:SetAttribute("_onstate-abvis", [=[
+        if newstate == "hide" then
+            self:Hide()
+        else
+            self:Show()
+        end
+    ]=])
+
+    -- Linger: a few seconds after your target dies, hide the bar. Hiding is only allowed out
+    -- of combat, so if you're still fighting it waits for combat to end (or you target
+    -- something else first, which shows it normally).
+    root:HookScript("OnAttributeChanged", function(self, name, value)
+        if name ~= "state-abvis" or value ~= "linger" then return end
+        local token = {}
+        self.lingerToken = token
+        C_Timer.After(ns.db.layout.lingerTime or 8, function()
+            if self.lingerToken ~= token then return end -- a newer kill restarted the timer
+            ns:RunOutOfCombat("linger", function()
+                if self:GetAttribute("state-abvis") == "linger" then
+                    self:Hide()
+                end
+            end)
+        end)
+    end)
 
     -- While unlocked, hovering the grey bar explains setup mode (instead of a label in the way).
     root:SetScript("OnEnter", function(self)
@@ -358,6 +404,7 @@ function ns:CreateEnemyBar()
 
     health:SetScript("OnEvent", OnEvent)
     health:RegisterEvent("PLAYER_TARGET_CHANGED")
+    C.TryRegisterEvent(health, "PLAYER_SOFT_ENEMY_CHANGED")
     for _, event in ipairs({
         "UNIT_HEALTH", "UNIT_HEALTH_FREQUENT", "UNIT_MAXHEALTH", "UNIT_FACTION",
         "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_STOP",
@@ -365,7 +412,10 @@ function ns:CreateEnemyBar()
         "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
         "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
     }) do
-        C.TryRegisterEvent(health, event, UNIT)
+        -- Both your target and the soft enemy (if the game sends unit events for it).
+        if not pcall(health.RegisterUnitEvent, health, event, "target", "softenemy") then
+            C.TryRegisterEvent(health, event, "target")
+        end
     end
 end
 

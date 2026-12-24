@@ -74,11 +74,18 @@ function ns:ClickMode()
     return keyDown and "AnyDown" or "AnyUp"
 end
 
-function ns:UpdateClickRegistration()
+-- While you're arranging the bar (unlocked, or holding Shift to drag on a locked bar) the
+-- main buttons ignore mouse-down, so pressing to drag never casts. With "cast on key down"
+-- on, a click then does nothing; with it off, clicks still cast on release as usual.
+-- Entering combat always restores normal clicks (`entering`: called as combat starts,
+-- the last moment buttons can still be changed).
+function ns:UpdateClickRegistration(entering)
     ns:RunOutOfCombat("clicks", function()
         local mode = ns:ClickMode()
+        local arranging = not ns.db.layout.locked or IsShiftKeyDown()
+        local mainMode = (arranging and not entering) and "AnyUp" or mode
         for _, btn in ipairs(ns.buttons) do
-            btn:RegisterForClicks(mode)
+            btn:RegisterForClicks(mainMode)
         end
         if ns.UpdatePlateClickRegistration then
             ns:UpdatePlateClickRegistration(mode)
@@ -120,6 +127,11 @@ function ns:DecorateButton(btn)
     btn.count = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     btn.count:SetPoint("BOTTOMRIGHT", -2, 2)
 
+    -- Proc countdown (Overpower, Revenge, Victory Rush...): seconds left to use it.
+    btn.procText = overlay:CreateFontString(nil, "OVERLAY")
+    btn.procText:SetPoint("TOP", 0, -1)
+    btn.procText:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+
     btn.empty = overlay:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
     btn.empty:SetPoint("CENTER")
     btn.empty:SetText("+")
@@ -130,6 +142,29 @@ function ns:StyleCountdown(btn, size)
     local text = btn.cooldown.GetCountdownFontString and btn.cooldown:GetCountdownFontString()
     if text then
         text:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.4)), "OUTLINE")
+    end
+    if btn.procText then
+        btn.procText:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.34)), "OUTLINE")
+    end
+end
+
+-- Shows the seconds left in a proc window inside the button, colored by urgency.
+local function ShowProcTimer(btn, left)
+    if not left or not ns.db.layout.procTimer then
+        btn.procText:SetText("")
+        return
+    end
+    if left < 10 then
+        btn.procText:SetFormattedText("%.1f", left)
+    else
+        btn.procText:SetText(tostring(math.floor(left)))
+    end
+    if left > 3 then
+        btn.procText:SetTextColor(0.2, 1, 0.2) -- bright green
+    elseif left > 1.5 then
+        btn.procText:SetTextColor(1, 0.5, 0.05) -- orange
+    else
+        btn.procText:SetTextColor(1, 0.15, 0.1) -- red: use it now
     end
 end
 
@@ -188,6 +223,7 @@ function ns:UpdateButton(btn)
         btn.icon:SetTexture(nil)
         btn.empty:SetShown(not layout.locked and not btn.isPlate)
         btn.count:SetText("")
+        btn.procText:SetText("")
         btn:SetAlpha(1)
         return
     end
@@ -197,10 +233,27 @@ function ns:UpdateButton(btn)
     btn.icon:SetTexture(icon)
 
     -- Main bar: range to your target. Nameplate buttons: range to that nameplate's mob.
-    local unit = btn.unit or "target"
+    local unit = btn.unit or ns.enemyUnit or "target"
     local usable, noPower, inRange = true, false, nil
+    btn.healthGate = nil
+    btn.procText:SetText("") -- spells set it again below
     if kind == "spell" then
         usable, noPower = C.IsSpellUsable(ref)
+        local procName = C.GetSpellInfo(ref)
+        ns:NoteProcUsable(procName, usable or noPower)
+        local procLeft = ns:ProcRemaining(procName)
+        ShowProcTimer(btn, (procLeft and (usable or noPower or slot.anyStance)) and procLeft or nil)
+        -- "Any stance" (AnyStance.lua): the game calls it unusable, most likely the stance;
+        -- use the ability's real conditions instead, since your macro switches stance.
+        if slot.anyStance and not usable and not noPower then
+            local name, _, spellID = C.GetSpellInfo(ref)
+            local ok, threshold = ns:AnyStanceUsable(name, spellID)
+            usable = ok
+            btn.healthGate = ok and threshold or nil -- Execute: only below 20% health
+            if usable and not ns:CanAffordSpell(ref) then
+                usable, noPower = false, true
+            end
+        end
         if UnitExists(unit) then
             inRange = C.IsSpellInRange(ref, unit)
         end
@@ -262,6 +315,11 @@ function ns:UpdateButton(btn)
         cooldownAlpha = 0
         gradual = false
     end
+    -- Execute through "Any stance": only fully shown while the target is below the health
+    -- threshold (the value may be secret; the game applies it).
+    if btn.healthGate and usable then
+        readyAlpha = ns:HealthGateValue(btn.healthGate, 1, (slot.popIn and layout.locked) and 0 or fade)
+    end
     if btn.fadeDuration then
         -- IsActive may be secret in combat; the game applies the right alpha for us. With
         -- the gradual fade-in, the on-cooldown opacity is the remaining share of the
@@ -306,6 +364,7 @@ function ns:UpdateButtons()
     for _, btn in ipairs(ns.buttons) do
         if btn:IsVisible() then
             ns:UpdateButton(btn)
+            ns:UpdateInterruptAlert(btn)
         end
     end
     if ns.UpdateHighlights then
@@ -333,6 +392,45 @@ function ns:PickupSlot(slot)
         PickupMacro(slot.name)
     elseif slot.kind == "item" then
         C.PickupItem(slot.id)
+    end
+end
+
+-- How many of your macros (account + character) have this name. The bar refers to macros
+-- by name, like the game's /click and macro attributes, so two macros with one name are
+-- ambiguous: the game always uses the first.
+function ns:MacroNameCount(name)
+    if not (GetNumMacros and GetMacroInfo) then return 1 end
+    local numAccount, numCharacter = GetNumMacros()
+    local first = MAX_ACCOUNT_MACROS or 120
+    local count = 0
+    for i = 1, numAccount or 0 do
+        if GetMacroInfo(i) == name then count = count + 1 end
+    end
+    for i = first + 1, first + (numCharacter or 0) do
+        if GetMacroInfo(i) == name then count = count + 1 end
+    end
+    return count
+end
+
+local function DuplicateMacroWarning(name)
+    ns.Print(("|cffff6060You have %d macros named \"%s\".|r The bar finds macros by name, so it always uses the first one. Rename the other one in the macro window (e.g. after the spell it casts), then drag it again."):format(ns:MacroNameCount(name), name))
+end
+
+-- At login / when macros change: warn once per name about bar macros with a shared name.
+local warnedDuplicates = {}
+function ns:CheckDuplicateMacros()
+    local rec = ns.SpecRecord()
+    local lists = { rec.plateSlots }
+    for _, template in ipairs(rec.templates) do lists[#lists + 1] = template.slots end
+    for _, slots in ipairs(lists) do
+        for i = 1, ns.MAX_BUTTONS do
+            local slot = slots[i]
+            if slot and slot.kind == "macro" and not warnedDuplicates[slot.name]
+                and ns:MacroNameCount(slot.name) > 1 then
+                warnedDuplicates[slot.name] = true
+                DuplicateMacroWarning(slot.name)
+            end
+        end
     end
 end
 
@@ -371,6 +469,12 @@ function ns:DropInto(slots, index, set)
         return
     end
 
+    -- Two macros with this name: the bar couldn't tell them apart. Leave it on the cursor.
+    if new.kind == "macro" and ns:MacroNameCount(new.name) > 1 then
+        DuplicateMacroWarning(new.name)
+        return
+    end
+
     local old = slots[index]
     ClearCursor()
     if SameContent(old, new) then
@@ -395,6 +499,7 @@ end
 
 function ns:SetSlot(index, slot)
     ns.slots[index] = slot
+    ns:PriorityChanged()
     local btn = ns.buttons[index]
     btn.slot = slot
     ns:ApplySlotAttributes(btn, slot)
@@ -415,6 +520,8 @@ end
 function ns:RefreshSlots()
     ns.slots = ns:GetSlots()
     ns.plateSlots = ns:GetPlateSlots()
+    ns:LoadTemplateShape() -- this template's number of buttons, per row, rows/columns
+    ns:PriorityChanged()
     for i, btn in ipairs(ns.buttons) do
         btn.slot = ns.slots[i]
         ns:ApplySlotAttributes(btn, btn.slot)
@@ -510,6 +617,7 @@ local function CreateButton(index)
     btn:SetID(index)
     btn:RegisterForDrag("LeftButton")
     ns:DecorateButton(btn)
+    ns:AttachInterruptAlert(btn)
 
     btn:SetScript("OnEnter", OnEnter)
     btn:SetScript("OnLeave", OnLeave)
@@ -540,6 +648,10 @@ function ns:CreateButtons()
             elapsed = 0
             if ns.slots then
                 ns:UpdateButtons()
+            end
+            -- The soft enemy may not send health events: refresh its health here.
+            if ns.enemyUnit == "softenemy" then
+                ns:UpdateHealth()
             end
         end
     end)

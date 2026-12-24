@@ -14,6 +14,7 @@ local NUMBERS = {
     size = { key = "buttonSize", min = 16, max = 80, label = "Button size" },
     spacing = { key = "spacing", min = 0, max = 40, label = "Button spacing" },
     buttons = { key = "numButtons", min = 1, max = ns.MAX_BUTTONS, label = "Number of buttons" },
+    perrow = { key = "perLine", min = 1, max = ns.MAX_BUTTONS, label = "Buttons per row / column" },
     width = { key = "barWidth", min = 80, max = 600, label = "Enemy bar width" },
     height = { key = "barHeight", min = 8, max = 40, label = "Enemy bar height" },
     fade = { key = "fadeAlpha", min = 0, max = 100, percent = true, label = "Opacity while unavailable" },
@@ -22,6 +23,8 @@ local NUMBERS = {
     powerheight = { key = "powerHeight", min = 2, max = 24, label = "Power bar height" },
     platecount = { key = "plateCount", min = 1, max = 6, label = "Nameplate abilities" },
     platesize = { key = "plateButtonSize", min = 14, max = 48, label = "Nameplate button size" },
+    linger = { key = "lingerTime", min = 0, max = 15, label = "Seconds the bar stays after a kill" },
+    indicatorsize = { key = "stanceIndicatorSize", min = 16, max = 80, label = "Stance indicator size" },
 }
 
 -- On/off settings: command -> layout key and label.
@@ -31,11 +34,17 @@ local TOGGLES = {
     power = { key = "powerBar", label = "Rage/energy/mana bar above the buttons" },
     powertext = { key = "powerText", label = "Amount shown inside the power bar" },
     stance = { key = "stanceIcon", label = "Stance icon beside the buttons" },
+    stanceframe = { key = "stanceFrame", label = "Enemy bar frame in stance color" },
+    stanceoutline = { key = "stancePowerBorder", label = "Power bar outline in stance color" },
+    indicator = { key = "stanceIndicator", label = "Always-on stance indicator" },
     glow = { key = "highlight", label = "Glow on the highest-priority ready ability" },
     glowrange = { key = "highlightRange", label = "Out of range counts as not ready (glow)" },
     waitrage = { key = "highlightWaitPower", label = "Glow waits for rage (doesn't skip to cheaper abilities)" },
     hidecd = { key = "hideOnCooldown", label = "Hide abilities while on cooldown" },
     fadein = { key = "cooldownFadeIn", label = "Cooldown icons fade back in gradually" },
+    interrupt = { key = "interruptAlert", label = "Red glow on ready interrupts during enemy casts" },
+    soft = { key = "softTarget", label = "Also show for the pre-selected (soft) enemy" },
+    proctimer = { key = "procTimer", label = "Countdown on procs (Overpower, Revenge, Victory Rush)" },
 }
 
 local function ShowValue(spec)
@@ -66,24 +75,34 @@ function ns:SetLocked(locked)
     end
 end
 
+-- Only these go back to defaults; every other setting (glow, stance colors, tooltips,
+-- nameplate options, button count...) is kept.
+local SIZE_AND_POSITION = {
+    "point", "relPoint", "x", "y", "scale", "barWidth", "barHeight", "castHeight",
+    "buttonSize", "spacing", "powerHeight", "plateButtonSize", "plateOffset",
+    "stanceIndicatorSize", "stanceIndicatorPos",
+}
+
 function ns:ResetLayout()
     if NeedsOutOfCombat() then return end
-    local locked = ns.db.layout.locked
-    ns.db.layout = ns.DeepCopy(ns.defaults.layout)
-    ns.db.layout.locked = locked
+    ns:Backup("before Reset size & position")
+    for _, key in ipairs(SIZE_AND_POSITION) do
+        ns.db.layout[key] = ns.DeepCopy(ns.defaults.layout[key])
+    end
     ns:ApplyLayout()
-    Print("Size and position reset. Your abilities were kept.")
+    Print("Size and position reset; other settings and your abilities were kept. Undo: /abb restore settings 1")
 end
 
 function ns:ClearAllSlots()
     if NeedsOutOfCombat() then return end
+    ns:Backup("before Remove all abilities")
     for i = 1, ns.MAX_BUTTONS do
         if ns.slots[i] then
             ns:SetSlot(i, nil)
         end
     end
     ns:ClearPlateSlots()
-    Print("All abilities removed for this spec (main bar and nameplate abilities).")
+    Print("All abilities removed for this spec (main bar and nameplate abilities). Undo: /abb restore abilities 1")
 end
 
 -- Chat command ---------------------------------------------------------------
@@ -96,12 +115,18 @@ local function Help()
     Print(("  /abb size <16-80>  [%s]"):format(ShowValue(NUMBERS.size)))
     Print(("  /abb spacing <0-40>  [%s]"):format(ShowValue(NUMBERS.spacing)))
     Print(("  /abb buttons <1-%d>  [%s]"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.buttons)))
+    Print(("  /abb perrow <1-%d>  [%s]   /abb orientation rows|columns"):format(ns.MAX_BUTTONS, ShowValue(NUMBERS.perrow)))
     Print(("  /abb fade <0-100>  [%s]  opacity of buttons on cooldown"):format(ShowValue(NUMBERS.fade)))
     Print(("  /abb width <80-600>  [%s]   /abb height <8-40>  [%s]"):format(ShowValue(NUMBERS.width), ShowValue(NUMBERS.height)))
     Print(("  /abb scale <50-200>  [%s]"):format(ShowValue(NUMBERS.scale)))
     Print(("  /abb show hostile|any  [%s]  which targets show the bar"):format(layout.showOn))
+    Print(("  /abb linger <0-15>  [%s]  seconds the bar stays after a kill   /abb interrupt on|off  [%s]  interrupt alert"):format(
+        ShowValue(NUMBERS.linger), layout.interruptAlert and "on" or "off"))
+    Print(("  /abb soft on|off  [%s]  also show for the game's pre-selected (soft) enemy"):format(layout.softTarget and "on" or "off"))
+    Print(("  /abb proctimer on|off  [%s]  countdown on procs (Overpower, Revenge, Victory Rush)"):format(layout.procTimer and "on" or "off"))
     Print(("  /abb tooltips on|off  [%s]   /abb stance on|off  [%s]"):format(
         layout.tooltips and "on" or "off", layout.stanceIcon and "on" or "off"))
+    Print("  /abb stanceframe | stanceoutline | indicator on|off   /abb indicatorsize <16-80>")
     Print(("  /abb glow on|off  [%s]   /abb glowrange on|off  [%s]   /abb waitrage on|off  [%s]  (order: Priority tab)"):format(
         layout.highlight and "on" or "off", layout.highlightRange and "on" or "off", layout.highlightWaitPower and "on" or "off"))
     Print(("  /abb hidecd on|off  [%s]  hide abilities while on cooldown   /abb fadein on|off  [%s]  fade back in gradually"):format(
@@ -117,6 +142,7 @@ local function Help()
     Print("  /abb minimap  - show or hide the minimap button")
     Print("  /abb reset  - default size and position (keeps abilities)")
     Print("  /abb clear  - remove all abilities for this spec")
+    Print("  /abb backups  - list automatic backups;  /abb restore settings|abilities <n>")
     Print("  /abb version | debug")
 end
 
@@ -159,6 +185,7 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
             return Print(("%s is %s. Usage: /abb %s on|off"):format(toggle.label, layout[toggle.key] and "on" or "off", cmd))
         end
         layout[toggle.key] = (arg == "on")
+        ns:UpdateStanceIcon() -- stance visuals apply at once, even in combat
         if not ns:ApplyLayout() then
             Print("This will apply when combat ends.")
         end
@@ -166,6 +193,14 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         if toggle.key == "plateButtons" then
             ns:PlateButtonsHint()
         end
+    elseif cmd == "orientation" then
+        if arg ~= "rows" and arg ~= "columns" then
+            return Print("Usage: /abb orientation rows|columns")
+        end
+        if NeedsOutOfCombat() then return end
+        layout.orientation = (arg == "columns") and "VERTICAL" or "HORIZONTAL"
+        ns:ApplyLayout()
+        Print("Buttons are now arranged in " .. arg .. ".")
     elseif cmd == "show" then
         if arg ~= "hostile" and arg ~= "any" then
             return Print("Usage: /abb show hostile|any")
@@ -196,6 +231,28 @@ SlashCmdList.ABILITYBARADDONWOW = function(msg)
         ns:ResetLayout()
     elseif cmd == "clear" then
         ns:ClearAllSlots()
+    elseif cmd == "backups" then
+        local settings, abilities = ns:Backups()
+        Print("Settings backups (all characters):")
+        if #settings == 0 then Print("  none yet") end
+        for n, entry in ipairs(settings) do
+            Print(("  %d. %s  (%s)"):format(n, entry.reason, entry.time))
+        end
+        Print("Ability backups (this character):")
+        if #abilities == 0 then Print("  none yet") end
+        for n, entry in ipairs(abilities) do
+            Print(("  %d. %s  (%s)"):format(n, entry.reason, entry.time))
+        end
+        Print("Restore one: /abb restore settings <n>  or  /abb restore abilities <n>  (reloads the UI)")
+    elseif cmd == "restore" then
+        local which, n = arg:match("^(%a+)%s+(%d+)$")
+        if which ~= "settings" and which ~= "abilities" then
+            return Print("Usage: /abb restore settings <n>  or  /abb restore abilities <n>  (see /abb backups)")
+        end
+        if NeedsOutOfCombat() then return end
+        if not ns:RestoreBackup(which, tonumber(n)) then
+            Print("No such backup. See /abb backups.")
+        end
     elseif cmd == "debug" then
         ns.db.debug = not ns.db.debug
         Print("Debug mode", ns.db.debug and "|cff00ff00on|r" or "|cffff0000off|r")

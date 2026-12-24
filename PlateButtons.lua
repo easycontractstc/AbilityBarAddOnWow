@@ -146,6 +146,7 @@ local function UpdateGroupDisplay(group)
         if btn.slot then
             btn.unit = enemy -- range is checked against this enemy
             ns:UpdateButton(btn)
+            ns:UpdateInterruptAlert(btn)
         end
     end
 end
@@ -160,6 +161,7 @@ local function CreateGroup(unitFrame)
         local btn = CreateFrame("Button", nil, group, "SecureActionButtonTemplate")
         btn.isPlate = true
         ns:DecorateButton(btn)
+        ns:AttachInterruptAlert(btn)
         btn:RegisterForClicks(ns:ClickMode())
         btn:SetAttribute("type", "macro")
         btn:SetScript("OnEnter", OnEnter)

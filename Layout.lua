@@ -9,24 +9,35 @@ local function SetShown(frame, shown)
 end
 
 -- When the bar is visible. These conditions are checked by the game itself, so they keep
--- working during combat.
+-- working during combat. "linger" = your target just died: the bar stays a few seconds
+-- (see the linger timer in EnemyBar.lua) instead of vanishing at the kill.
 local function VisibilityCondition(layout)
     if not layout.locked then
         return "show" -- always visible while you set it up
-    elseif layout.showOn == "any" then
-        return "[@target,exists,nodead] show; hide"
     end
-    return "[@target,harm,nodead] show; hide"
+    local alive = (layout.showOn == "any") and "[@target,exists,nodead] show" or "[@target,harm,nodead] show"
+    -- The game's pre-selected ("soft") enemy, as you approach and face it.
+    if layout.softTarget then
+        alive = alive .. ((layout.showOn == "any") and "; [@softenemy,exists,nodead] show" or "; [@softenemy,harm,nodead] show")
+    end
+    if (layout.lingerTime or 0) > 0 then
+        return alive .. "; [@target,exists,dead] linger; hide"
+    end
+    return alive .. "; hide"
 end
 
 local function DoLayout()
     local layout = ns.db.layout
     local root, health, cast = ns.root, ns.health, ns.cast
+    ns:PriorityChanged() -- the number of buttons may have changed
+    if ns.slots then ns:SaveTemplateShape() end -- the shape belongs to the active template
 
     root:SetScale(layout.scale)
     root:ClearAllPoints()
     root:SetPoint(layout.point, UIParent, layout.relPoint, layout.x, layout.y)
-    root:SetSize(layout.barWidth, layout.barHeight + 2 + layout.castHeight)
+    -- Extra room under the health bar for its stance-colored rim.
+    local castGap = layout.stanceFrame and 6 or 2
+    root:SetSize(layout.barWidth, layout.barHeight + castGap + layout.castHeight)
     root:EnableMouse(not layout.locked) -- locked: clicks pass through the enemy bar
 
     health:ClearAllPoints()
@@ -36,33 +47,39 @@ local function DoLayout()
 
     -- Cast bar under the health bar, with room on the left for the spell icon.
     cast:ClearAllPoints()
-    cast:SetPoint("TOPLEFT", health, "BOTTOMLEFT", layout.castHeight + 2, -2)
-    cast:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -2)
+    cast:SetPoint("TOPLEFT", health, "BOTTOMLEFT", layout.castHeight + 2, -castGap)
+    cast:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -castGap)
     cast:SetHeight(layout.castHeight)
     cast.icon:SetWidth(layout.castHeight)
 
-    -- Buttons: one row inside the holder. Slot 1 is nearest the enemy bar, so for LEFT
-    -- the row runs right to left.
+    -- Buttons: a grid inside the holder, filled like reading text from the top-left
+    -- button. "Rows" fills a row of `perLine` buttons, then starts the next row below;
+    -- "Columns" fills a column downwards, then starts the next one to the right.
     local size, gap, count = layout.buttonSize, layout.spacing, layout.numButtons
+    local perLine = math.max(1, math.min(layout.perLine or count, count))
+    local lines = math.ceil(count / perLine)
+    local vertical = layout.orientation == "VERTICAL"
+    local cols, rows = perLine, lines
+    if vertical then cols, rows = lines, perLine end
     local holder = ns.holder
-    holder:SetSize(count * size + (count - 1) * gap, size)
+    holder:SetSize(cols * size + (cols - 1) * gap, rows * size + (rows - 1) * gap)
     for i, btn in ipairs(ns.buttons) do
         btn:ClearAllPoints()
         btn:SetSize(size, size)
-        local offset = (i - 1) * (size + gap)
-        if layout.side == "LEFT" then
-            btn:SetPoint("RIGHT", holder, "RIGHT", -offset, 0)
-        else
-            btn:SetPoint("LEFT", holder, "LEFT", offset, 0)
-        end
+        local line, pos = math.floor((i - 1) / perLine), (i - 1) % perLine
+        local col, row = pos, line
+        if vertical then col, row = line, pos end
+        btn:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap), -row * (size + gap))
         ns:StyleCountdown(btn, size)
 
         -- Empty slots only show while unlocked, so you can drop abilities on them.
         SetShown(btn, i <= count and (btn.slot ~= nil or not layout.locked))
     end
 
+    ns:UpdateClickRegistration() -- locking/unlocking changes how clicks register
     ns:LayoutPowerBar(layout)
     ns:LayoutStanceIcon(layout)
+    ns:SyncTemplates(layout) -- bar templates + their tab button
 
     -- The buttons: centered on the chosen side of the enemy bar. The power bar sits on top
     -- of the buttons, so when they hang below the bar, leave room for it.
@@ -82,8 +99,9 @@ local function DoLayout()
     ns:LayoutPlateSetup(layout)
     ns:RefreshPlateGroups()
 
-    RegisterStateDriver(root, "visibility", VisibilityCondition(layout))
+    RegisterStateDriver(root, "abvis", VisibilityCondition(layout))
 
+    ns:RefreshEnemyUnit()
     ns:UpdateHealth()
     ns:UpdateCast()
     ns:UpdateButtons()

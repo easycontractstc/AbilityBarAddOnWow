@@ -13,6 +13,7 @@ local GAP = 24 -- space between columns
 local PADDING = 20
 local WIDTH = PADDING * 2 + COLUMN * 2 + GAP
 local TOP = -76 -- where tab content starts (below the title and tab buttons)
+local TAB_COUNT = 5
 
 local window
 local controls = { sliders = {}, toggles = {}, choices = {}, refreshers = {} }
@@ -178,7 +179,7 @@ local function AddTab(name)
     page:SetAllPoints()
     page:Hide()
 
-    local width = math.floor((WIDTH - 2 * PADDING - 3 * 4) / 4)
+    local width = math.floor((WIDTH - 2 * PADDING - (TAB_COUNT - 1) * 4) / TAB_COUNT)
     local button = Button(window, name, width, function()
         SelectTab(index)
     end)
@@ -210,6 +211,8 @@ local function BuildGeneral(page)
         { text = "Enemies", value = "hostile" },
         { text = "Any target", value = "any" },
     })
+    Slider(left, "Keep the bar after a kill (seconds)", "lingerTime", 0, 15)
+    Toggle(left, "Also show for the pre-selected (soft) enemy", "softTarget")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     Header(right, "Bar")
@@ -227,6 +230,17 @@ local function BuildGeneral(page)
     controls.minimap = ColumnButton(right, "", nil, function()
         ns:SetMinimapButtonShown(ns.db.minimap.hide)
     end)
+
+    -- Stance visuals are display-only: apply at once, even in combat.
+    local function StanceChanged() ns:UpdateStanceIcon() end
+    right.y = right.y - 6
+    Header(right, "Stance colors")
+    Toggle(right, "Stance icon beside the buttons", "stanceIcon", StanceChanged)
+    Toggle(right, "Enemy bar frame in stance color", "stanceFrame", StanceChanged)
+    Toggle(right, "Power bar outline in stance color", "stancePowerBorder", StanceChanged)
+    Toggle(right, "Always-on stance indicator", "stanceIndicator", StanceChanged)
+    Slider(right, "Indicator size", "stanceIndicatorSize", 16, 80)
+    Hint(right, "Battle yellow, Defensive blue, Berserker red. The indicator stays on screen even when the bar is hidden; unlock the bar to drag it.", 40)
     return math.min(left.y, right.y)
 end
 
@@ -235,12 +249,18 @@ local function BuildAppearance(page)
     Header(left, "Buttons")
     Slider(left, "Button size", "buttonSize", 16, 80)
     Slider(left, "Space between buttons", "spacing", 0, 40)
-    Slider(left, "Number of buttons", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(left, "Number of buttons (this template)", "numButtons", 1, ns.MAX_BUTTONS)
+    Slider(left, "Buttons per row / column (this template)", "perLine", 1, ns.MAX_BUTTONS)
+    Header(left, "Arrange buttons in (this template)")
+    Choice(left, "orientation", {
+        { text = "Rows", value = "HORIZONTAL" },
+        { text = "Columns", value = "VERTICAL" },
+    })
     Slider(left, "Opacity while on cooldown or unusable", "fadeAlpha", 0, 100, true)
     Toggle(left, "Cooldown icons fade back in gradually", "cooldownFadeIn")
+    Toggle(left, "Countdown on procs (Overpower, Revenge...)", "procTimer")
     Toggle(left, "Hide abilities while on cooldown", "hideOnCooldown")
     Toggle(left, "Ability tooltips while locked", "tooltips")
-    Toggle(left, "Stance icon beside the buttons", "stanceIcon")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     Header(right, "Enemy bar")
@@ -258,9 +278,45 @@ end
 local function BuildPriority(page)
     -- The list spans the full width (each row has a name, "Only if missing", Up and Down).
     local top = Column(page, PADDING)
-    Header(top, "Priority (top = most important = leftmost button)")
-    local list = ns:CreatePriorityList(page, top.x, top.y, WIDTH - 2 * PADDING)
+    local fullWidth = WIDTH - 2 * PADDING
+
+    -- Template picker: edit any template's priority and per-ability switches without
+    -- switching the bar to it. Starts on (and follows) the active template.
+    Header(top, "Template")
+    local picker = { buttons = {} }
+    local MAX_SHOWN = ns.MAX_TEMPLATES
+    local pickWidth = math.floor((fullWidth - (MAX_SHOWN - 1) * 4) / MAX_SHOWN)
+    for n = 1, MAX_SHOWN do
+        local btn = Button(page, "", pickWidth, function()
+            local _, active = ns:Templates()
+            picker.list:SetTemplate(n ~= active and n or nil)
+            picker:Refresh()
+        end)
+        btn:SetPoint("TOPLEFT", top.x + (n - 1) * (pickWidth + 4), top.y)
+        picker.buttons[n] = btn
+    end
+    top.y = top.y - 28
+    function picker:Refresh()
+        if not ns.slots then return end -- not logged in yet
+        local templates, active = ns:Templates()
+        local shown = (self.list.selected and templates[self.list.selected]) and self.list.selected or active
+        for n, btn in ipairs(self.buttons) do
+            local template = templates[n]
+            if template then
+                btn:SetText(template.name .. (n == active and " |cff00ff00(active)|r" or ""))
+                if n == shown then btn:LockHighlight() else btn:UnlockHighlight() end
+                btn:Show()
+            else
+                btn:Hide()
+            end
+        end
+    end
+
+    Header(top, "Glow priority (top = most important; separate from the bar order)")
+    local list = ns:CreatePriorityList(page, top.x, top.y, fullWidth)
+    picker.list = list
     table.insert(controls.refreshers, list)
+    table.insert(controls.refreshers, picker)
     local below = top.y - list:GetHeight() - 10
 
     local left = Column(page, PADDING)
@@ -269,10 +325,11 @@ local function BuildPriority(page)
     Toggle(left, "Glow on the highest-priority ready ability", "highlight")
     Toggle(left, "Out of range counts as not ready", "highlightRange")
     Toggle(left, "Wait for rage (don't skip to cheaper abilities)", "highlightWaitPower")
+    Toggle(left, "Red glow on ready interrupts during enemy casts", "interruptAlert")
 
     local right = Column(page, PADDING + COLUMN + GAP)
     right.y = below
-    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute).\n\nThe order is also the bar order. It can't change during combat, and buttons can't slide over or swap spells mid-fight (WoW freezes them in combat).", 120)
+    Hint(right, "Glow: the first ability in your list that is off cooldown and usable glows gold. \"Only if missing\": counts only while your debuff from it (e.g. Rend) isn't on the target (/abb auras). \"Pop-in\": invisible until usable (Overpower, Revenge, Execute). \"Any stance\": for stance-dance macros; never greyed for the stance, glows on the real trigger (Overpower after a dodge, Revenge after a block/dodge/parry, Execute below 20%).\n\nPick a template above to edit its own priority and switches without switching to it. This order only decides the glow; it can change even in combat. Where buttons sit is separate: rearrange them by dragging on the bar while it's unlocked (out of combat).", 185)
     return math.min(left.y, right.y)
 end
 
@@ -297,6 +354,78 @@ local function BuildNameplate(page)
     Slider(right, "Button size", "plateButtonSize", 14, 48)
     Slider(right, "Distance from the nameplate", "plateOffset", -40, 60)
     return math.min(left.y, right.y)
+end
+
+local function BuildTemplates(page)
+    local left = Column(page, PADDING)
+    Header(left, "Bar templates (for this spec)")
+    Hint(left, "Each template has its own main-bar abilities, order and per-ability switches. Switch in game with the small tab above the left end of the bar: left-click next, right-click previous. It works in combat. Nameplate abilities are shared by all templates.", 64)
+
+    local rows = {}
+    for n = 1, 5 do
+        local y = left.y
+        local box = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+        box:SetSize(150, 20)
+        box:SetPoint("TOPLEFT", left.x + 6, y)
+        box:SetAutoFocus(false)
+        box:SetMaxLetters(24)
+        box:SetScript("OnEnterPressed", function(self)
+            ns:RenameTemplate(n, self:GetText())
+            self:ClearFocus()
+        end)
+        box:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            ns:RefreshOptions()
+        end)
+        box:SetScript("OnEditFocusLost", function(self)
+            ns:RenameTemplate(n, self:GetText())
+        end)
+
+        local use = Button(page, "Use", 64, function()
+            ns:UseTemplate(n)
+        end)
+        use:SetPoint("TOPLEFT", left.x + 164, y + 1)
+
+        local delete = Button(page, "Delete", 64, function()
+            local templates = ns:Templates()
+            if templates[n] then
+                StaticPopup_Show("ABILITYBAR_DELETE_TEMPLATE", templates[n].name, nil, n)
+            end
+        end)
+        delete:SetPoint("TOPLEFT", left.x + 232, y + 1)
+
+        rows[n] = { box = box, use = use, delete = delete }
+        left.y = left.y - 26
+    end
+
+    left.y = left.y - 6
+    ColumnButton(left, "New template (copy of the current one)", nil, function()
+        ns:NewTemplate(true)
+    end)
+    ColumnButton(left, "New template (empty)", nil, function()
+        ns:NewTemplate(false)
+    end)
+
+    table.insert(controls.refreshers, {
+        Refresh = function()
+            local templates, active = ns:Templates()
+            for n, row in ipairs(rows) do
+                local template = templates[n]
+                if template then
+                    if not row.box:HasFocus() then
+                        row.box:SetText(template.name)
+                    end
+                    row.use:SetText(n == active and "Active" or "Use")
+                    row.use:SetEnabled(n ~= active)
+                    row.delete:SetEnabled(#templates > 1)
+                    row.box:Show(); row.use:Show(); row.delete:Show()
+                else
+                    row.box:Hide(); row.use:Hide(); row.delete:Hide()
+                end
+            end
+        end,
+    })
+    return left.y
 end
 
 -- Window -------------------------------------------------------------------
@@ -336,6 +465,7 @@ local function CreateWindow()
         { "Appearance", BuildAppearance },
         { "Priority", BuildPriority },
         { "Nameplate", BuildNameplate },
+        { "Templates", BuildTemplates },
     }) do
         lowest = math.min(lowest, build[2](AddTab(build[1])))
     end
@@ -347,6 +477,18 @@ local function CreateWindow()
     end)
     SelectTab(1)
 end
+
+StaticPopupDialogs["ABILITYBAR_DELETE_TEMPLATE"] = {
+    text = "Delete the bar template \"%s\"?",
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(_, index)
+        ns:DeleteTemplate(index)
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
 
 StaticPopupDialogs["ABILITYBAR_CLEAR"] = {
     text = "Remove all abilities from AbilityBar for this spec (main bar and nameplate abilities)?",
